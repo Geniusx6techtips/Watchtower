@@ -1,0 +1,9 @@
+{
+  "_comment": "Media agent config — copy to /etc/gx6-agent/agent.json (0600, root only).",
+  "token": "YOUR-MEDIA-AGENT-SHARED-TOKEN",
+  "allow_from": ["192.168.1.40"],
+  "port": 8765,
+  "stack_dir": "/opt/media-stack",
+  "project": "media-empire",
+  "vpn_container": "gluetun"
+}

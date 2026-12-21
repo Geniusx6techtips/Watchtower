@@ -1,0 +1,1766 @@
+<!doctype html>
+<!-- GX6 Watch Tower — single-file dashboard.
+     Owner: Adhip Pandey — nickname GeniusX6. Built by Adhip Pandey (GeniusX6)
+     for his Harrington homelab. Footer: "Built by Adhip Pandey · GeniusX6".
+     Tabs: Overview (dashboard + Discovery) · Fleet · Media & VPN · Home (Home Assistant + Cameras) · Insights.
+     Header: GX6 Watch Tower brand is dead-centre (grid 1fr auto 1fr); health/VPN pills live right.
+     Data comes from GET /wt/api/state (backend: app.py). No external fonts/CDNs,
+     no analytics, no hard-coded addresses — all hosts come from the backend state. -->
+<!-- Watch Tower v1.0.0 — 25 Nov 2026 — centred brand header, 5 tabs, built by Adhip Pandey (GeniusX6) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GX6 Watch Tower</title>
+<meta name="theme-color" content="#05070d">
+<meta name="author" content="Adhip Pandey (GeniusX6)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Watch Tower">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#05070d; --bg2:#0a0f1a; --panel:rgba(16,23,38,.74); --panel2:rgba(22,31,50,.88); --tile:rgba(24,34,56,.72);
+  --line:rgba(120,160,255,.10); --line2:rgba(120,160,255,.20);
+  --tx:#e8edf8; --tx2:#9aa7c0; --tx3:#5f6b85;
+  --cyan:#4fd8ff; --violet:#9b7bff; --ok:#3ee59a; --warn:#ffc04d; --crit:#ff4d6a; --idle:#5a6580; --amber:#ffb547;
+  --mono:"JetBrains Mono","SF Mono",ui-monospace,Menlo,"DejaVu Sans Mono",monospace;
+  --sans:"Inter",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI","DejaVu Sans",system-ui,sans-serif;
+  --r:18px; --gap:14px;
+  --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:var(--sans);font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none}
+body.kiosk{cursor:none}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;
+  background:radial-gradient(1200px 700px at 12% -10%,rgba(79,216,255,.10),transparent 60%),radial-gradient(900px 600px at 105% 110%,rgba(155,123,255,.10),transparent 60%),
+  linear-gradient(var(--line) 1px,transparent 1px) 0 0/48px 48px,linear-gradient(90deg,var(--line) 1px,transparent 1px) 0 0/48px 48px;
+  mask-image:radial-gradient(ellipse at center,#000 35%,transparent 95%);-webkit-mask-image:radial-gradient(ellipse at center,#000 35%,transparent 95%)}
+button{all:unset;cursor:pointer;box-sizing:border-box}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.mono{font-family:var(--mono)}
+
+/* ---------- shell */
+.shell{position:relative;width:100%;max-width:1440px;margin:0 auto;display:flex;flex-direction:column;height:100vh;height:100dvh;padding:calc(12px + var(--safe-t)) 16px calc(12px + var(--safe-b));gap:var(--gap)}
+.bar{display:flex;align-items:center;gap:12px;min-height:52px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;flex:none;height:44px;padding:4px 8px}
+.brand .logo{width:40px;height:40px}
+.brand h1{font-size:17px;letter-spacing:.28em;font-weight:700;white-space:nowrap}
+.brand small{display:block;color:var(--tx3);font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-top:2px;white-space:nowrap}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:4px;flex:none}
+.tabs button{font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--tx2);padding:10px 14px;border-radius:10px;display:flex;align-items:center;gap:7px;white-space:nowrap;transition:background .2s,color .2s}
+.tabs button.on{background:linear-gradient(120deg,rgba(79,216,255,.22),rgba(155,123,255,.18));color:var(--tx);box-shadow:inset 0 0 0 1px rgba(79,216,255,.35)}
+.tabs svg.i{width:16px;height:16px}
+.spacer{flex:1}.ver-foot{text-align:center;color:var(--tx3);font-size:11px;letter-spacing:.08em;padding:2px 0 6px}
+.chip{display:flex;align-items:center;gap:8px;height:44px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:9px 12px;font-size:12.5px;color:var(--tx2);white-space:nowrap}
+.chip b{color:var(--tx);font-weight:600}
+.chip svg.i{width:17px;height:17px}
+.chip.alert{color:var(--tx)}
+.chip.alert.crit{border-color:rgba(255,77,106,.5);background:rgba(255,77,106,.12)}
+.chip.alert.warn{border-color:rgba(255,192,77,.45);background:rgba(255,192,77,.10)}
+.chip.alert.ok{border-color:rgba(62,229,154,.35)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c,var(--ok));box-shadow:0 0 10px var(--c,var(--ok));flex:none}
+.clock{text-align:right;flex:none;line-height:1;min-width:84px;height:44px;display:flex;flex-direction:column;justify-content:center}
+.clock b{font-family:var(--mono);font-size:28px;font-weight:500;letter-spacing:.02em}
+.clock span{display:block;color:var(--tx2);font-size:11.5px;margin-top:2px;letter-spacing:.06em}
+.iconbtn{width:44px;height:44px;border-radius:12px;background:var(--panel);border:1px solid var(--line2);display:flex;align-items:center;justify-content:center;color:var(--tx2);flex:none}
+.iconbtn.on{color:var(--amber);border-color:rgba(255,181,71,.45)}
+.pulse{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px;vertical-align:middle;animation:pl 2.4s infinite}
+.pulse.stale{background:var(--crit);animation:none}
+@keyframes pl{0%{box-shadow:0 0 0 0 rgba(62,229,154,.6)}70%{box-shadow:0 0 0 8px rgba(62,229,154,0)}100%{box-shadow:0 0 0 0 rgba(62,229,154,0)}}
+
+.views{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:grid}
+/* ---------- SUMMARY (infographic) ---------- */
+#v-summary.on{display:block;overflow-y:auto;scrollbar-width:none}
+#v-summary::-webkit-scrollbar{display:none}
+.discctl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.discctl input[type=search]{flex:1;min-width:180px;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line2);color:var(--tx);font-size:13px;min-height:44px;outline:none}
+.discctl input[type=search]:focus{border-color:var(--cyan)}
+.discctl .seg{flex:none}
+.discgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--gap)}
+.discsvc{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--tile)}
+.discsvc .h{display:flex;align-items:center;gap:8px;min-width:0}
+.discsvc .h b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discsvc .sub{font-size:12px;color:var(--tx2);margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.discsvc .row2{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.discsvc .row2 span{font-size:11.5px;color:var(--tx3)}
+.badge.new{color:var(--cyan);border-color:rgba(79,216,255,.45)}
+.addbtn.on{color:var(--ok);border-color:rgba(62,229,154,.45);background:rgba(62,229,154,.08)}
+.discguest{margin-bottom:var(--gap)}
+.discguest:last-child{margin-bottom:0}
+.sumwrap{display:flex;flex-direction:column;gap:var(--gap);width:100%}
+.sum-hero{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 190px;gap:var(--gap)}
+.stat{border-radius:var(--r);padding:16px 18px;border:1px solid var(--line2);background:var(--panel);position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.stat b{font-size:46px;line-height:1;font-weight:800;color:var(--c);font-family:var(--mono)}
+.stat span{display:block;margin-top:8px;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--tx2)}
+.stat small{display:block;margin-top:4px;font-size:12px;color:var(--tx3)}
+.stat.up{--c:var(--ok)}.stat.down{--c:var(--crit)}.stat.fix{--c:var(--cyan)}
+.donut{border-radius:var(--r);border:1px solid var(--line2);background:var(--panel);display:flex;align-items:center;justify-content:center;padding:16px}
+.donut .ring{position:relative;width:120px;height:120px}
+.donut .ring b{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:26px;line-height:1.1}
+.donut .ring b small{font-size:10px;letter-spacing:.15em;color:var(--tx2);text-transform:uppercase;font-weight:600}
+.sum-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.sum-grid>.panel{display:flex;flex-direction:column}
+#sumagents,#sumvpn{flex:1}
+.agcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--tile);margin-bottom:12px}
+.agcard:last-child{margin-bottom:0}
+.agtop{display:flex;align-items:center;gap:11px}
+.agtop .agic{width:38px;height:38px;border-radius:11px;background:rgba(79,216,255,.12);color:var(--cyan);display:flex;align-items:center;justify-content:center;flex:none}
+.agtop .agic svg.i{width:20px;height:20px}
+.agtop b{font-size:14px;display:block}
+.agtop span{font-size:11.5px;color:var(--tx2);display:block;margin-top:2px}
+.agbar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.08);margin-top:11px}
+.agbar i{display:block;height:100%}
+.agbar .up{background:var(--ok)}.agbar .dn{background:var(--crit)}
+.agcounts{display:flex;gap:14px;margin-top:8px;font-size:12px;color:var(--tx2)}
+.agcounts b{color:var(--tx)}
+.vpnpill{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding:8px 14px;border-radius:999px}
+.vpnpill.ok{background:rgba(62,229,154,.14);color:var(--ok);border:1px solid rgba(62,229,154,.4)}
+.vpnpill.bad{background:rgba(255,77,106,.14);color:var(--crit);border:1px solid rgba(255,77,106,.4)}
+.vpnbig{font-family:var(--mono);font-size:19px;font-weight:600;margin-top:10px}
+.vpnsub{font-size:12.5px;color:var(--tx2);margin-top:3px}
+.vpnbadges{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.vpnbadges .badge.ok{color:var(--ok);border-color:rgba(62,229,154,.4)}
+.vpnbadges .badge.bad{color:var(--crit);border-color:rgba(255,77,106,.4)}
+.meter{margin-top:12px}
+.meter:first-child{margin-top:2px}
+.meter .ml{display:flex;justify-content:space-between;font-size:12.5px;color:var(--tx2)}
+.meter .ml b{color:var(--tx);font-family:var(--mono);font-weight:600}
+.meter .track{height:10px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:5px}
+.meter .fill{height:100%;border-radius:6px;background:var(--mc,var(--ok))}
+.nodecard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--tile);margin-bottom:12px}
+.nodecard:last-child{margin-bottom:0}
+.nodecard .nh{display:flex;align-items:center;gap:9px;font-size:13.5px;font-weight:600}
+.downcard{display:flex;gap:12px;align-items:flex-start;background:rgba(255,77,106,.08);border:1px solid rgba(255,77,106,.35);border-radius:14px;padding:14px;margin-bottom:12px}
+.downcard:last-child{margin-bottom:0}
+.downcard .dic{width:38px;height:38px;border-radius:11px;background:rgba(255,77,106,.16);display:flex;align-items:center;justify-content:center;color:var(--crit);flex:none}
+.downcard .dic svg.i{width:20px;height:20px}
+.downcard b{font-size:13.5px;display:block;line-height:1.35}
+.downcard span{font-size:12px;color:var(--tx2);display:block;margin-top:3px}
+.catchips{display:flex;gap:12px;flex-wrap:wrap}
+.catchip{flex:1;min-width:110px;border:1px solid var(--line2);border-radius:14px;padding:14px;background:var(--tile);text-align:left}
+.catchip b{font-size:30px;font-family:var(--mono);line-height:1;display:block}
+.catchip span{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx2);display:block;margin-top:6px}
+.upgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:12px}
+.upitem{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--tx2);min-width:0}
+.upitem .dot{width:7px;height:7px}
+.fixrow{display:flex;gap:11px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.fixrow:last-child{border-bottom:0}
+.fixrow .fic{width:32px;height:32px;border-radius:10px;background:rgba(79,216,255,.12);color:var(--cyan);display:flex;align-items:center;justify-content:center;flex:none}
+.fixrow b{font-size:13px;display:block}
+.fixrow span{font-size:11.5px;color:var(--tx3)}
+.emptycalm{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;color:var(--tx2);text-align:center}
+.emptycalm .bigic{width:52px;height:52px;border-radius:50%;background:rgba(62,229,154,.12);color:var(--ok);display:flex;align-items:center;justify-content:center}
+.emptycalm .bigic svg.i{width:26px;height:26px}
+.fixall{width:100%;min-height:56px;justify-content:center;font-size:15px;font-weight:700}
+.fixall svg.i{width:19px;height:19px}
+@media (max-width:900px){.sum-hero{grid-template-columns:repeat(3,minmax(0,1fr))}.donut{grid-column:1/-1}.sum-grid{grid-template-columns:1fr}.upgrid{grid-template-columns:1fr}}
+@media (max-width:560px){.sum-hero{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:34px}.donut{grid-column:1/-1}}
+.panel{background:var(--panel);border:1px solid var(--line2);border-radius:var(--r);padding:16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);min-height:0;min-width:0}
+.ph{display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx2);font-weight:600}
+.ph i{flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+.ph em{font-style:normal;color:var(--tx3);font-family:var(--mono);letter-spacing:0;text-transform:none}
+.scroll{overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(120,160,255,.25) transparent;min-height:0}
+
+/* ---------- HOME view */
+#v-home{grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr);grid-template-rows:minmax(0,1fr) auto;gap:var(--gap)}
+.cam{grid-column:1;grid-row:1;display:flex;flex-direction:column;padding:16px;gap:12px}
+.camhead{display:flex;align-items:center;flex-wrap:wrap;row-gap:8px;gap:10px;padding:2px 4px;min-height:30px}
+.camhead b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.camhead b{font-size:15px;font-weight:600}
+.live{display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.18em;color:var(--crit);font-weight:700}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--crit);box-shadow:0 0 10px var(--crit);animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.3}}
+.badge{font-size:11px;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--tx2);display:flex;align-items:center;gap:6px}
+.badge svg.i{width:13px;height:13px}
+.badge.hot{color:#fff;background:rgba(255,77,106,.85);border-color:transparent;animation:alarm 1.2s infinite}
+@keyframes alarm{50%{box-shadow:0 0 18px rgba(255,77,106,.6)}}
+.camsel{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}
+.camsel button{font-size:11.5px;color:var(--tx2);border:1px solid var(--line2);border-radius:9px;padding:8px 12px;min-height:36px}
+.camsel button.on{color:var(--cyan);border-color:var(--cyan)}
+.feed{position:relative;flex:1;min-height:0;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--line2)}
+.feed video.main{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:0}
+.feed img.main{z-index:1}.feed .msg,.feed .stamp,.feed .lastp{z-index:2}
+.feed img.main{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.feed .msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;align-items:center;justify-content:center;color:var(--tx3);font-size:13px;text-align:center;padding:20px}
+.feed .stamp{position:absolute;right:12px;bottom:10px;font-family:var(--mono);font-size:11px;color:#fff;background:rgba(0,0,0,.5);padding:3px 8px;border-radius:6px}
+.feed .lastp{position:absolute;left:12px;bottom:10px;display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.55);border-radius:10px;padding:5px 9px 5px 5px;font-size:11px;color:#fff}
+.feed .lastp img{width:54px;height:36px;object-fit:cover;border-radius:6px}
+.camctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ptz{display:grid;grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,34px);gap:3px;flex:none}
+.ptz button{background:var(--tile);border:1px solid var(--line2);border-radius:9px;display:flex;align-items:center;justify-content:center;color:var(--tx)}
+.ptz button:active{background:rgba(79,216,255,.3)}
+.ptz svg.i{width:17px;height:17px}
+.toggles{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:0}
+.tg{display:flex;align-items:center;gap:9px;padding:9px 13px;border-radius:12px;background:var(--tile);border:1px solid var(--line2);font-size:12.5px;color:var(--tx2);min-height:44px}
+.tg .sw{width:30px;height:18px;border-radius:9px;background:rgba(255,255,255,.12);position:relative;transition:background .2s;flex:none}
+.tg .sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#cfd6e6;transition:transform .2s}
+.tg.on{color:var(--tx);border-color:rgba(79,216,255,.4)}
+.tg.on .sw{background:var(--cyan)}.tg.on .sw::after{transform:translateX(12px);background:#fff}
+.tg.off-line{opacity:.45;pointer-events:none}
+.counts{display:flex;gap:6px;flex-wrap:wrap}
+.cnt{font-size:11.5px;color:var(--tx2);border:1px solid var(--line);border-radius:9px;padding:6px 9px;display:flex;gap:6px;align-items:center}
+.cnt b{font-family:var(--mono);color:var(--tx)}
+.cnt.hot{border-color:rgba(255,77,106,.5);color:var(--tx)}
+
+.side{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+.ctl{flex:1;display:flex;flex-direction:column;min-height:0}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start}
+.tile{position:relative;background:var(--tile);border:1px solid var(--line2);border-radius:14px;padding:14px;min-height:88px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;transition:transform .12s,background .2s,border-color .2s;overflow:hidden}
+.tile:active{transform:scale(.97)}
+.tile .ic{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);color:var(--tx2)}
+.tile .nm{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .st{font-size:12px;color:var(--tx3)}
+.tile.on{background:linear-gradient(150deg,rgba(255,192,77,.22),rgba(24,34,56,.75));border-color:rgba(255,192,77,.45)}
+.tile.on .ic{background:rgba(255,192,77,.25);color:#ffd27a}
+.tile.on.plug{background:linear-gradient(150deg,rgba(79,216,255,.22),rgba(24,34,56,.75));border-color:rgba(79,216,255,.45)}
+.tile.on.plug .ic{background:rgba(79,216,255,.22);color:var(--cyan)}
+.tile.off-line{opacity:.5}
+.tile.off-line .st{color:var(--crit)}
+.tile.wide{grid-column:1/-1;flex-direction:row;align-items:center;min-height:88px}
+.tile.wide .grow{flex:1;min-width:0}
+.acts{display:flex;gap:6px}
+.acts button{padding:10px 13px;border-radius:11px;background:rgba(255,255,255,.07);border:1px solid var(--line2);font-size:12px;color:var(--tx);min-height:40px}
+.acts button:active{background:rgba(79,216,255,.3)}
+.printer{display:flex;gap:14px;align-items:center}
+.ring{position:relative;flex:none}
+.ring svg{transform:rotate(-90deg);display:block}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:600}
+.pinfo{flex:1;min-width:0;font-size:12px;color:var(--tx2);line-height:1.6}
+.pinfo .t{font-size:14px;color:var(--tx);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo .m{font-family:var(--mono);color:var(--tx)}
+.pthumb{width:60px;height:60px;border-radius:10px;object-fit:cover;background:#0006;flex:none}
+.picon{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.06);color:var(--tx3);flex:none}
+
+.strip{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
+.st-t{background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:11px;min-width:0;min-height:62px}
+.st-t:active{transform:scale(.98)}
+.st-t .ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center;background:rgba(var(--rgb),.14);color:rgb(var(--rgb));flex:none}
+.st-t .tx{min-width:0}
+.st-t b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-t span{display:block;font-size:11px;color:var(--tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.st-t{--rgb:79,216,255}.st-t.ok{--rgb:62,229,154}.st-t.warn{--rgb:255,192,77}.st-t.crit{--rgb:255,77,106}.st-t.vio{--rgb:155,123,255}
+
+/* ---------- SYSTEMS view */
+#v-sys{grid-template-columns:300px minmax(0,1fr) 330px;gap:var(--gap)}
+.col{display:flex;flex-direction:column;gap:var(--gap);min-height:0}
+.colscroll{overflow-y:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding-bottom:var(--gap)}
+.colscroll::-webkit-scrollbar{display:none}
+.colscroll>.panel{flex:none}
+.hero{display:flex;gap:14px;align-items:center}
+.hero p{color:var(--tx2);font-size:12.5px;line-height:1.55}
+.hero p b{color:var(--tx)}
+.node{border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:14px;margin-bottom:12px}
+.node:last-child{margin-bottom:0}
+.nh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.nh b{font-size:14px}
+.nh a{margin-left:auto;font-family:var(--mono);color:var(--cyan);font-size:12px;text-decoration:none}
+.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.gg{text-align:center;position:relative}
+.gg svg{width:60px;height:60px;transform:rotate(-90deg)}
+.gg .gv{position:absolute;left:0;right:0;top:0;height:60px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12.5px;font-weight:600}
+.gg small{display:block;color:var(--tx3);font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+.meta{display:flex;justify-content:space-between;color:var(--tx3);font-size:11px;margin-top:8px;font-family:var(--mono);gap:6px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:7px 10px;font-size:12.5px}
+.kv span{color:var(--tx2)}.kv b{font-family:var(--mono);font-weight:500;text-align:right}
+.bar2{height:6px;border-radius:6px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:5px}
+.bar2 i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--cyan),var(--violet));transition:width .8s}
+.bar2 i.warn{background:linear-gradient(90deg,#ffb13b,var(--warn))}.bar2 i.crit{background:linear-gradient(90deg,#ff7a59,var(--crit))}
+.st{margin-bottom:12px}.st:last-child{margin-bottom:0}
+.st .row{display:flex;justify-content:space-between;font-size:12.5px;gap:8px}
+.st .row span{color:var(--tx3);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.note{font-size:12px;color:var(--tx2);line-height:1.5}
+.grp{margin-bottom:var(--gap)}
+.grp>.lbl{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--tx3);margin:2px 0 9px 2px;display:flex;gap:10px;align-items:center}
+.grp>.lbl i{flex:1;height:1px;background:var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--gap)}
+.card{--c:var(--ok);position:relative;background:linear-gradient(160deg,rgba(26,36,58,.92),rgba(14,20,34,.92));border:1px solid var(--line2);border-radius:14px;padding:14px;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c);box-shadow:0 0 14px var(--c)}
+.card.warn{--c:var(--warn);border-color:rgba(255,192,77,.35)}
+.card.crit{--c:var(--crit);border-color:rgba(255,77,106,.55)}
+.card.idle{--c:var(--idle)}.card.idle .body{opacity:.55}
+.ct{display:flex;align-items:center;gap:8px}
+.ct b{font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-family:var(--mono);font-size:10px;padding:2px 6px;border-radius:6px;border:1px solid var(--line2);color:var(--tx2);flex:none}
+.tag.vm{color:var(--violet);border-color:rgba(155,123,255,.35)}.tag.ct{color:var(--cyan);border-color:rgba(79,216,255,.35)}
+.hs{margin-left:auto;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--c);flex:none}
+.ip{display:flex;align-items:center;gap:6px;margin:8px 0;font-family:var(--mono);font-size:13px;color:var(--cyan);min-height:18px}
+.ip a{color:inherit;text-decoration:none;border-bottom:1px dashed rgba(79,216,255,.4)}
+.ip small{font-size:9.5px;color:var(--tx3);border:1px solid var(--line);border-radius:4px;padding:1px 4px;text-transform:uppercase}
+.ip .rtt{margin-left:auto;color:var(--tx3);font-size:11px}
+.svcs{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 8px}
+.svc{font-size:10.5px;text-decoration:none;color:var(--tx);background:rgba(79,216,255,.08);border:1px solid rgba(79,216,255,.25);border-radius:6px;padding:3px 7px;white-space:nowrap;max-width:140px;overflow:hidden;text-overflow:ellipsis}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:11px;color:var(--tx2)}
+.stats .k{display:flex;justify-content:space-between;margin-bottom:3px}
+.stats .k b{font-family:var(--mono);color:var(--tx);font-weight:500}
+.spark{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+.spark svg{flex:1;height:24px}
+.bk{display:flex;align-items:center;gap:8px;margin-top:9px;padding-top:9px;border-top:1px dashed var(--line2);font-size:11.5px;color:var(--tx2)}
+.bk .dot{width:7px;height:7px}
+.bk .w{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bk button{font-size:11px;padding:7px 10px;border-radius:8px;border:1px solid var(--line2);color:var(--tx);background:rgba(255,255,255,.05);white-space:nowrap}
+.bk button[disabled]{opacity:.5;pointer-events:none}
+.iss{margin-top:7px;font-size:11.5px;line-height:1.35;color:var(--warn)}
+.iss.crit{color:var(--crit)}.iss.info{color:var(--tx2)}
+.ins{display:flex;gap:10px;font-size:12.5px;line-height:1.45;color:var(--tx2);margin-bottom:12px}
+.ins:last-child{margin-bottom:0}
+.ins::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;margin-top:6px;background:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+.ins.ok::before{background:var(--ok);box-shadow:0 0 8px var(--ok)}.ins.warn::before{background:var(--warn);box-shadow:0 0 8px var(--warn)}.ins.crit::before{background:var(--crit);box-shadow:0 0 8px var(--crit)}
+.tl{position:relative;padding-left:18px}
+.tl::before{content:"";position:absolute;left:5px;top:4px;bottom:0;width:1px;background:var(--line2)}
+.ev{position:relative;margin-bottom:12px}
+.ev::before{content:"";position:absolute;left:-17px;top:4px;width:9px;height:9px;border-radius:50%;background:var(--bg);border:2px solid var(--c,var(--cyan))}
+.ev.crit{--c:var(--crit)}.ev.warn{--c:var(--warn)}.ev.ok{--c:var(--ok)}.ev.fix{--c:var(--violet)}.ev.backup{--c:#7fb6ff}
+.ev.fix::before{background:var(--violet)}
+.ev b{font-size:12.5px;font-weight:500;display:block;line-height:1.35}
+.ev span{font-size:11px;color:var(--tx3);font-family:var(--mono)}
+.ev p{font-size:11.5px;color:var(--tx2);margin-top:2px}
+.lan div{display:flex;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-family:var(--mono);font-size:11.5px}
+.lan b{color:var(--cyan);font-weight:500;width:100px;flex:none}
+.lan span{color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lan em{margin-left:auto;font-style:normal;font-size:10px;color:var(--tx3);text-transform:uppercase}
+.lan .other b{color:var(--tx2)}
+.bkrun{display:flex;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(127,182,255,.08);border:1px solid rgba(127,182,255,.25);margin-bottom:10px}
+.spin{width:16px;height:16px;border-radius:50%;border:2px solid rgba(127,182,255,.3);border-top-color:#7fb6ff;animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.qrow{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:var(--tx2);padding:5px 0;border-bottom:1px dashed var(--line)}
+.qrow b{color:var(--tx);font-weight:500;white-space:nowrap}
+.qrow span{text-align:right}
+
+
+/* ---------- MEDIA view */
+#v-media{grid-template-columns:390px minmax(0,1fr);gap:var(--gap)}
+.vpnhero{display:flex;gap:16px;align-items:center}
+.vpnhero .big{font-size:22px;font-weight:700;letter-spacing:.02em}
+.vpnhero .sub{font-size:12.5px;color:var(--tx2);margin-top:4px;line-height:1.5}
+.shield{width:84px;height:84px;border-radius:24px;display:flex;align-items:center;justify-content:center;flex:none;background:rgba(var(--rgb),.14);color:rgb(var(--rgb));box-shadow:0 0 30px rgba(var(--rgb),.25)}
+.shield svg.i{width:44px;height:44px;stroke-width:1.6}
+.shield.ok{--rgb:62,229,154}.shield.crit{--rgb:255,77,106}.shield.warn{--rgb:255,192,77}
+.ipgrid{display:grid;grid-template-columns:1fr auto;gap:6px 14px;margin-top:14px;font-size:12.5px}
+.ipgrid b{text-align:right}
+.ipgrid span{color:var(--tx3)}.ipgrid b{font-family:var(--mono);font-weight:500}
+.btnrow{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.btn{padding:11px 15px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line2);font-size:12.5px;color:var(--tx);display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+.btn-sm{padding:9px 12px;font-size:12px;min-height:36px}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:linear-gradient(120deg,rgba(79,216,255,.28),rgba(155,123,255,.22));border-color:rgba(79,216,255,.45)}
+.btn.danger{color:#ffb3c0;border-color:rgba(255,77,106,.4)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.prof{border:1px solid var(--line2);background:var(--panel2);border-radius:14px;padding:14px;margin-bottom:12px}
+.prof.on{border-color:rgba(62,229,154,.55);box-shadow:inset 0 0 0 1px rgba(62,229,154,.25)}
+.prof .top{display:flex;align-items:center;gap:10px}
+.prof .top b{font-size:14px}
+.prof .meta2{font-size:11.5px;color:var(--tx2);margin-top:4px}
+.prof .acts2{display:flex;gap:6px;margin-top:10px}
+.prof .acts2 .btn{padding:9px 12px;font-size:12px;min-height:36px}
+.pill2{font-size:10px;letter-spacing:.12em;text-transform:uppercase;padding:3px 7px;border-radius:6px;background:rgba(62,229,154,.15);color:var(--ok);margin-left:auto}
+.job{border-radius:12px;padding:12px 14px;background:rgba(127,182,255,.08);border:1px solid rgba(127,182,255,.25);margin-bottom:12px}
+.job.ok{background:rgba(62,229,154,.08);border-color:rgba(62,229,154,.3)}.job.failed{background:rgba(255,77,106,.08);border-color:rgba(255,77,106,.35)}
+.job li{list-style:none;font-size:12px;color:var(--tx2);padding:3px 0}
+.job li:last-child{color:var(--tx)}
+.svcgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:var(--gap)}
+.svcc{background:linear-gradient(160deg,rgba(26,36,58,.92),rgba(14,20,34,.92));border:1px solid var(--line2);border-radius:14px;padding:14px;position:relative;overflow:hidden}
+.svcc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c,var(--ok));box-shadow:0 0 14px var(--c,var(--ok))}
+.svcc.bad{--c:var(--crit);border-color:rgba(255,77,106,.5)}.svcc.idle{--c:var(--idle)}
+.svcc .h{display:flex;align-items:center;gap:8px}.svcc .h b{font-size:14.5px}
+.svcc .img{font-size:10.5px;color:var(--tx3);font-family:var(--mono);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.net{font-size:10.5px;padding:3px 8px;border-radius:999px;margin-left:auto;white-space:nowrap}
+.net.vpn{background:rgba(62,229,154,.14);color:var(--ok)}.net.direct{background:rgba(255,255,255,.07);color:var(--tx2)}
+.net.bad{background:rgba(255,77,106,.85);color:#fff}
+.svcc .row2{display:flex;justify-content:space-between;font-size:11.5px;color:var(--tx2);margin-top:10px}
+.svcc .acts3{display:flex;gap:6px;margin-top:10px}
+.svcc .acts3 .btn{padding:9px 12px;font-size:12px;min-height:36px;text-decoration:none}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(2,4,9,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+.modal.on{display:flex}
+.sheet{width:min(520px,100%);max-height:90vh;overflow:auto;background:#0e1524;border:1px solid var(--line2);border-radius:20px;padding:20px;-webkit-user-select:text;user-select:text}
+.sheet h3{font-size:16px;margin-bottom:4px}
+.sheet .hint{font-size:12px;color:var(--tx2);margin-bottom:14px;line-height:1.5}
+.fld{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.fld label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+.fld input,.fld select,.fld textarea{background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:11px;padding:12px;color:var(--tx);font:inherit;font-size:14px;outline:none;width:100%}
+.fld input:focus,.fld select:focus,.fld textarea:focus{border-color:var(--cyan)}
+.seg{display:flex;gap:6px}.seg button{flex:1;text-align:center;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);font-size:12.5px;color:var(--tx2);min-height:40px}
+.seg button.on{color:var(--tx);border-color:var(--cyan);background:rgba(79,216,255,.12)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.err{color:var(--crit);font-size:12.5px;min-height:18px;margin-bottom:6px}
+/* ---------- First-run setup guide (v1.0.0) ---------- */
+.wizsteps{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+.wizsteps span{font-size:11.5px;color:var(--tx3);border:1px solid var(--line2);border-radius:99px;padding:5px 10px}
+.wizsteps span.on{color:var(--tx);border-color:var(--cyan);background:rgba(79,216,255,.12)}
+.wizstep .wztxt{font-size:13.5px;color:var(--tx2);line-height:1.55;margin-bottom:12px}
+.wizstep .wztxt b{color:var(--tx);word-break:break-all}
+.wizint{border:1px solid var(--line2);border-radius:14px;padding:12px;margin-bottom:12px}
+.wizint h4{font-size:13.5px;margin-bottom:2px}
+.wizint .st{font-size:12px;color:var(--tx2)}
+.wizint .st.ok{color:var(--ok)}
+.wizint .testres{font-size:12.5px;color:var(--tx2);min-height:18px;margin-top:4px}
+.wizagent{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.wizagent input{margin-top:3px;min-width:18px;min-height:18px}
+.wizagent b{font-size:13.5px}
+.wizagent span{display:block;font-size:12.5px;color:var(--tx2);line-height:1.45}
+.wizcmd{background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:10px;padding:10px;font-size:12px;word-break:break-all;margin:6px 0}
+@media (max-width:1100px){#v-media{grid-template-columns:330px minmax(0,1fr)}}
+@media (orientation:portrait),(max-width:860px){#v-media{grid-template-columns:1fr}}
+
+/* ---------- HA views */
+#v-ha.on,#v-cams.on{display:block}
+.frame{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;border:1px solid var(--line2);background:var(--bg2)}
+.frame iframe{width:100%;height:100%;border:0;display:block}
+.frame .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--tx3);font-size:13px;letter-spacing:.08em;pointer-events:none}
+
+/* ---------- toast, boot, night */
+.toast{position:fixed;left:50%;bottom:calc(22px + var(--safe-b));transform:translateX(-50%) translateY(20px);background:rgba(16,23,38,.96);border:1px solid var(--line2);border-radius:12px;padding:11px 16px;font-size:13px;opacity:0;transition:opacity .25s,transform .25s;z-index:70;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.err{border-color:rgba(255,77,106,.6)}
+.boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:var(--tx2);letter-spacing:.3em;font-size:11px;text-transform:uppercase;background:var(--bg);z-index:80;transition:opacity .6s}
+.boot.gone{opacity:0;pointer-events:none}
+.scan{width:220px;height:2px;background:var(--line2);overflow:hidden}.scan i{display:block;width:40%;height:100%;background:var(--cyan);animation:sc 1.2s infinite ease-in-out}
+@keyframes sc{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.shell{transition:filter 1.2s}
+html.night .shell{filter:brightness(.42) saturate(.65) sepia(.25)}
+html.night.peek .shell{filter:none}
+html.night body::before{opacity:.3}
+
+/* ---------- responsive: smaller iPads, portrait, phones */
+@media (max-width:2100px){.chip.people{display:none}.chip.weather{display:none}.tabs button span{display:none}.tabs button{padding:10px 12px}.brand h1{font-size:15px;letter-spacing:.18em}}
+@media (max-width:1320px){.chip.weather{display:none}#v-sys{grid-template-columns:250px minmax(0,1fr) 285px}
+  .strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1200px){.brand h1{font-size:15px;letter-spacing:.22em}.tabs button{padding:10px 11px;letter-spacing:.1em}}
+@media (max-width:1100px){.tabs button span{display:none}.tabs button{padding:10px 14px}.brand small{display:none}.brand h1{font-size:14px;letter-spacing:.12em}.bar{flex-wrap:wrap}
+  #v-sys{grid-template-columns:270px minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}
+  #v-sys .left{grid-column:1;grid-row:1}#v-sys .right{grid-column:1;grid-row:2}#v-sys>.col:nth-child(2){grid-column:2;grid-row:1/3}
+  #v-home{grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr)}.strip{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:1400px){.brand small{display:none}}
+@media (max-width:1200px){.clock{display:none}}
+@media (orientation:portrait),(max-width:860px){
+  html,body{overflow:auto}
+  .shell{height:auto;min-height:100vh}
+  .views{flex:none}
+  .view{position:static}
+  #v-home{grid-template-columns:1fr;grid-template-rows:auto}
+  .cam,.side,.strip{grid-column:1;grid-row:auto}.feed{flex:none;aspect-ratio:16/9}
+  .strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #v-sys{grid-template-columns:1fr;grid-template-rows:auto}#v-sys .left,#v-sys .right,#v-sys>.col:nth-child(2){grid-column:1;grid-row:auto}
+  .colscroll,.scroll{overflow:visible}
+  #v-ha.on,#v-cams.on{height:82vh;position:relative}
+  .bar{flex-wrap:wrap}.tabs{order:5;width:auto;margin:0;justify-content:space-between}.tabs button span{display:inline}.tabs button{padding:10px 8px;letter-spacing:.06em}
+  .chip.people,.chip.weather{display:none}
+}
+
+/* ============ UI OVERHAUL 2026-11-24 — futuristic nav, clickable everything, responsive ============ */
+:root{--focus:rgba(79,216,255,.85);--glow:0 0 0 1px rgba(79,216,255,.35),0 10px 34px rgba(79,216,255,.12)}
+html,body{overflow-x:hidden}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.bar{position:sticky;top:0;z-index:30;background:linear-gradient(180deg,rgba(10,15,26,.92),rgba(10,15,26,.75));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line2);border-radius:18px;padding:8px 12px;row-gap:8px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.brand{text-align:left;border-radius:14px}
+.brand:hover{background:rgba(79,216,255,.08)}
+.tabs{box-shadow:0 4px 18px rgba(0,0,0,.3)}
+.tabs button{min-height:44px}
+.tabs button:hover{color:var(--tx);background:rgba(79,216,255,.08)}
+.tabs button:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.chip{transition:transform .15s,border-color .2s,box-shadow .2s}
+button.chip:hover{border-color:rgba(79,216,255,.45);box-shadow:var(--glow);transform:translateY(-1px)}
+.clickable{cursor:pointer;transition:transform .15s ease,box-shadow .2s ease,border-color .2s ease}
+.clickable:hover{transform:translateY(-2px);border-color:rgba(79,216,255,.45)!important;box-shadow:0 10px 30px rgba(0,0,0,.4),0 0 0 1px rgba(79,216,255,.25)}
+.clickable:active{transform:scale(.98)}
+.stat,.donut,.agcard,.nodecard,.downcard,.catchip,.card,.svcc,.prof,.node,.ins,.ev,.lan>div,.tile,.st-t,.feed{transition:transform .15s ease,box-shadow .2s ease,border-color .2s ease}
+.flash{animation:flash 1.8s ease}
+@keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(79,216,255,0)}25%{box-shadow:0 0 0 3px rgba(79,216,255,.75),0 0 28px rgba(79,216,255,.4)}}
+.vpncard{display:block;width:100%;text-align:left;background:none;border:0;padding:2px;border-radius:14px}
+.frameopen{position:absolute;top:12px;right:12px;z-index:5;padding:10px 14px;border-radius:12px;background:rgba(10,15,26,.85);border:1px solid var(--line2);color:var(--tx);font-size:12.5px;backdrop-filter:blur(8px)}
+.frameopen:hover{border-color:rgba(79,216,255,.5);box-shadow:var(--glow)}
+/* grids reflow: phone 1 / tablet 2 / desktop 3 / TV 4 columns */
+@media (max-width:480px){.svcgrid,.grid{grid-template-columns:1fr}.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.sum-hero{grid-template-columns:repeat(3,minmax(0,1fr))}.stat b{font-size:32px}.stat{padding:12px 10px}}
+@media (min-width:481px) and (max-width:860px){.svcgrid,.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* >=1280px: no fixed 3-col override — auto-fill(minmax 258/270px) adapts to the real container width (was forcing 195px cards in the 647px Systems column) */
+@media (min-width:1920px){
+  html{font-size:18px}
+  .shell{max-width:2100px;margin:0 auto}
+  .brand h1{font-size:22px}
+  .tabs button{padding:14px 20px;font-size:14px;min-height:56px}
+  .tabs button svg.i{width:20px;height:20px}
+  .stat b{font-size:64px}
+  .svcgrid,.grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .strip{grid-template-columns:repeat(8,minmax(0,1fr))}
+  .st-t{min-height:84px}.st-t b{font-size:18px}
+  .tile{min-height:110px}.tile .nm{font-size:16px}
+  .iconbtn{width:56px;height:56px}
+  .clock b{font-size:36px}
+}
+/* TV mode (toggle in header): 10-foot UI */
+body.tv{font-size:19px}
+body.tv .shell{max-width:2200px;margin:0 auto}
+body.tv .brand h1{font-size:24px}
+body.tv .tabs button{padding:16px 24px;font-size:15px;min-height:58px}
+body.tv .tabs button svg.i{width:22px;height:22px}
+body.tv .stat b{font-size:68px}
+body.tv .tile{min-height:112px}
+body.tv .btn,body.tv .btnrow .btn{min-height:54px;font-size:15px}
+body.tv :focus-visible{outline-width:4px}
+body.tv .svcgrid,body.tv .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* mobile: bottom tab bar, big touch targets */
+@media (orientation:portrait),(max-width:860px){
+  .shell{padding-bottom:calc(92px + var(--safe-b))}
+  .bar{backdrop-filter:none;-webkit-backdrop-filter:none} /* .bar's blur made it the containing block for the fixed bottom tab bar, pinning the bar inside the header */
+  .tabs{position:fixed;left:16px;right:16px;width:auto;bottom:calc(10px + var(--safe-b));z-index:50;order:0;margin:0;justify-content:space-between;box-shadow:0 12px 40px rgba(0,0,0,.55),0 0 0 1px rgba(79,216,255,.18);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);gap:2px;padding:3px}
+  .toast{bottom:calc(96px + var(--safe-b))}
+  .tabs button{flex:1;min-width:0;overflow:hidden;flex-direction:column;gap:3px;padding:9px 1px 8px;font-size:8.5px;letter-spacing:0;min-height:54px}
+  .tabs button svg.i{width:21px;height:21px}
+  .tabs button span{display:inline;white-space:normal;text-align:center;line-height:1.25}
+  .chip.weather,.chip.people{display:none}
+  #vpnpill{display:none}
+  .clock b{font-size:24px}
+}
+@media (max-width:560px){
+  #healthpill{display:none}.clock{display:none}
+  .sum-hero{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .brand h1{font-size:15px;letter-spacing:.18em}
+  .catchips{flex-direction:column}
+  .catchip{min-width:0}
+}
+
+/* ============ CENTRED HEADER + 5 TABS — v1.0.0 ============ */
+/* Brand row: 3-column grid minmax(0,1fr) auto minmax(0,1fr). The centre
+   column is exactly centred whatever the side zones hold; side zones
+   shrink (min-width:0) instead of pushing the brand off-centre. */
+.bar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 14px}
+.brandrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;min-height:52px}
+.brandleft,.brandright{display:flex;align-items:center;gap:8px;min-width:0;overflow:hidden}
+.brandleft{justify-content:flex-start}
+.brandright{justify-content:flex-end}
+.brand{justify-self:center;text-align:center;max-width:100%}
+.brand h1,.brand small{text-align:center}
+.brand .logo{flex:none}
+/* ---------- Animated eye logo — v1.0.0 ---------- */
+.brand .logo{transition:filter .3s ease}
+.brand .logo svg .eye-ball{transform-box:fill-box;transform-origin:center;transition:transform .14s ease}
+.brand .logo svg .eye-pupil{transform-box:fill-box;transform-origin:center;transition:transform .18s ease;transform:translate(var(--px,0px),var(--py,0px)) scale(var(--psx,1),var(--psy,1))}
+.brand .logo.blink svg .eye-ball{transform:scaleY(.1)}
+.brand .logo.pulse{animation:eyepulse .6s ease}
+.brand .logo.bigpulse{animation:eyepulse 1s ease}
+@keyframes eyepulse{0%{transform:scale(1)}35%{transform:scale(1.18)}100%{transform:scale(1)}}
+.brand .logo.mood-worried{filter:drop-shadow(0 0 7px rgba(255,176,32,.8))}
+.brand .logo.mood-worried{--psx:.55;--psy:1}
+.brand .logo.mood-alert{filter:drop-shadow(0 0 9px rgba(255,77,106,.9))}
+.brand .logo.mood-alert{--psx:1.35;--psy:1.35}
+.brand .logo.mood-happy{filter:drop-shadow(0 0 8px rgba(46,204,113,.8))}
+@media (prefers-reduced-motion:reduce){.brand .logo,.brand .logo svg .eye-ball,.brand .logo svg .eye-pupil{animation:none!important;transition:none!important}}
+/* Tabs get their own centred row, so labels fit again (they were
+   icon-only while crammed into the old single-row header). */
+.bar .tabs{justify-self:center;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.bar .tabs::-webkit-scrollbar{display:none}
+.bar .tabs button span{display:inline}
+.bar .tabs button{flex:none}
+/* Home sub-nav: Home Assistant + Cameras under Home */
+.subnav{grid-column:1/-1}
+.subnav .btn{flex:1}
+/* ============ GROUPED OVERVIEW + DEEP DIVE — v1.0.0 ============ */
+.groupbar{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--tx3);font-size:12px;padding:0 2px}
+.group{border:1px solid var(--line2);border-radius:var(--r);background:var(--panel);overflow:hidden}
+.ghead{display:flex;align-items:center;gap:12px;width:100%;padding:15px 16px;text-align:left}
+.ghead:hover{background:rgba(79,216,255,.05)}
+.ghead:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.ghic{width:38px;height:38px;border-radius:11px;background:rgba(79,216,255,.12);color:var(--cyan);display:flex;align-items:center;justify-content:center;flex:none}
+.ghic svg.i{width:20px;height:20px}
+.group.down .ghic{background:rgba(255,77,106,.12);color:var(--crit)}
+.group.fix .ghic{background:rgba(79,216,255,.12);color:var(--cyan)}
+.group.agents .ghic{background:rgba(155,123,255,.14);color:var(--violet)}
+.ght{flex:1;min-width:0}
+.ght b{font-size:15px;display:block}
+.ght span{display:block;margin-top:2px;font-size:12px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghcount{font-family:var(--mono);font-size:24px;font-weight:700;flex:none;line-height:1}
+.group.down .ghcount{color:var(--crit)}
+.group.up .ghcount{color:var(--ok)}
+.chev{color:var(--tx3);transition:transform .2s;flex:none}
+.group.open .chev{transform:rotate(180deg)}
+.gbody{border-top:1px solid var(--line);padding:14px 16px}
+.group:not(.open) .gbody{display:none}
+.gitem{display:flex;gap:11px;align-items:flex-start;width:100%;text-align:left;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--tile);margin-bottom:8px}
+.gitem:hover{border-color:var(--line2);background:rgba(79,216,255,.05)}
+.gitem:focus-visible{outline:3px solid var(--focus);outline-offset:1px}
+.gitem .grow{flex:1;min-width:0}
+.gitem b{font-size:13.5px;display:block;line-height:1.35}
+.gitem span{font-size:12px;color:var(--tx2);display:block;margin-top:2px}
+.gitem .go{color:var(--tx3);flex:none;margin-top:2px}
+.gitem .go svg.i{width:16px;height:16px}
+.gitem .gfic{width:32px;height:32px;border-radius:10px;background:rgba(79,216,255,.12);color:var(--cyan);display:flex;align-items:center;justify-content:center;flex:none}
+.gitem .gfic svg.i{width:17px;height:17px}
+.agbar-mini{display:flex;height:8px;width:64px;border-radius:5px;overflow:hidden;background:rgba(255,255,255,.08);flex:none;align-self:center}
+.agbar-mini i{display:block;height:100%}
+.agbar-mini .up{background:var(--ok)}.agbar-mini .dn{background:var(--crit)}
+.gsub{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--tx3);font-weight:600;margin:14px 0 8px}
+.gsub:first-child{margin-top:0}
+.dive{border:1px solid rgba(79,216,255,.35);border-radius:12px;background:rgba(79,216,255,.05);padding:13px 14px;margin:2px 0 10px}
+.dive h4{font-size:13.5px;margin-bottom:9px}
+.dive .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;font-size:12.5px}
+.dive .kv span{color:var(--tx2)}
+.dive .kv b{font-weight:600;text-align:right;overflow-wrap:anywhere}
+.dive .note{font-size:12.5px;color:var(--tx2);margin-top:9px;line-height:1.5}
+.dive .evs{margin-top:10px;border-top:1px solid var(--line);padding-top:9px;display:flex;flex-direction:column;gap:6px}
+.dive .evs b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--tx3)}
+.dive .evs div{font-size:12.5px;color:var(--tx2)}
+.dive .evs div i{font-style:normal;color:var(--tx3);font-size:11.5px}
+.discmeta{font-size:12px;color:var(--tx3);margin-bottom:10px}
+.divewrap{margin-bottom:var(--gap)}
+.divewrap:empty{display:none}
+/* Fleet / Media: same pattern — every panel is a collapsible group, items deep-dive inline */
+.panel.collapsible>.ph{cursor:pointer}
+.panel.collapsible>.ph::after{content:"";width:8px;height:8px;border-right:2px solid var(--tx3);border-bottom:2px solid var(--tx3);transform:rotate(45deg);transition:transform .2s;flex:none}
+.panel.collapsible.collapsed>.ph::after{transform:rotate(-45deg)}
+.panel.collapsible.collapsed>:not(.ph){display:none}
+body.tv .ghead{padding:20px}
+body.tv .ght b{font-size:19px}
+body.tv .ght span{font-size:14px}
+body.tv .ghcount{font-size:30px}
+
+/* Insights view: same single-column dashboard rhythm as Overview */
+#v-insights.on{display:block;overflow-y:auto;scrollbar-width:none}
+#v-insights::-webkit-scrollbar{display:none}
+#v-insights .tl{padding-left:18px}
+/* Phone: only the night button stays beside the centred brand; every
+   other pill is hidden so nothing can crowd or clip the name. */
+@media (max-width:560px){
+  .brandright .chip.alert,.brandright #tvbtn,.brandright .clock{display:none}
+  .brandrow{gap:8px}
+  .brand h1{font-size:15px}
+}
+@media (min-width:1920px){
+  .brand h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+<div class="boot" id="boot"><div class="logo" style="width:64px;height:64px" data-logo></div>GX6 Watch Tower<div class="scan"><i></i></div></div>
+<div class="shell">
+  <header class="bar">
+    <div class="brandrow">
+      <div class="brandleft">
+        <button class="chip" id="healthpill" data-nav="summary" title="Fleet health — open Overview"></button>
+        <div class="chip weather" id="weather"></div>
+        <div class="chip people" id="people"></div>
+      </div>
+      <button class="brand" data-nav="summary" title="Go to Overview"><div class="logo" data-logo></div><div style="text-align:center"><h1>GX6 WATCH TOWER</h1><small id="sub">Home</small></div></button>
+      <div class="brandright">
+        <button class="chip" id="vpnpill" data-nav="media" title="VPN status — open Media &amp; VPN"></button>
+        <button class="chip alert ok" id="alerts"></button>
+        <button class="iconbtn" id="nightbtn" title="Display mode"></button>
+        <button class="iconbtn" id="tvbtn" title="TV mode (large text)"></button>
+        <div class="clock"><b id="time">--:--</b><span id="date"><span class="pulse" id="pulse"></span></span></div>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Watch Tower sections">
+      <button data-v="summary" class="on" title="Overview"><svg class="i"><use href="#i-server"/></svg><span>Overview</span></button>
+      <button data-v="sys" title="Fleet"><svg class="i"><use href="#i-server"/></svg><span>Fleet</span></button>
+      <button data-v="media" title="Media &amp; VPN"><svg class="i"><use href="#i-film"/></svg><span>Media &amp; VPN</span></button>
+      <button data-v="home" title="Home"><svg class="i"><use href="#i-home"/></svg><span>Home</span></button>
+      <button data-v="insights" title="Insights"><svg class="i"><use href="#i-eye"/></svg><span>Insights</span></button>
+    </nav>
+  </header>
+
+  <main class="views">
+    <!-- SUMMARY: infographic dashboard — what is up, down, fixed -->
+    <section class="view on" id="v-summary">
+      <div class="sumwrap">
+        <div class="groupbar"><span id="summeta"></span><button class="btn btn-sm" id="expandAll" aria-expanded="false">Expand all</button></div>
+        <!-- Grouped overview: one clean row per group, collapsed by default.
+             Tap a row to expand its detail; tap an item for a deep dive. -->
+        <div class="btnrow" id="quickactions" style="display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px">
+          <button class="btn primary" id="qa-fix">Fix all connections</button>
+          <button class="btn" id="qa-scan">Scan now</button>
+          <button class="btn" id="qa-check">Check everything</button>
+        </div>
+        <div class="panel" id="healthspark" style="padding:10px 14px"><div class="ph">Health trend — last 2 h<i></i><em id="sparkmeta"></em></div><div id="spark"></div></div>
+        <div id="groups">
+          <div class="group up" id="grp-up">
+            <button class="ghead" data-grp="up" aria-expanded="false"><span class="ghic"><svg class="i"><use href="#i-check"/></svg></span><span class="ght"><b>What's up</b><span id="gh-up-sum"></span></span><span class="ghcount" id="gh-up-count">–</span><svg class="i chev"><use href="#i-down"/></svg></button>
+            <div class="gbody" id="gbody-up"></div>
+          </div>
+          <div class="group down" id="grp-down">
+            <button class="ghead" data-grp="down" aria-expanded="false"><span class="ghic"><svg class="i"><use href="#i-warn"/></svg></span><span class="ght"><b>What's down</b><span id="gh-down-sum"></span></span><span class="ghcount" id="gh-down-count">–</span><svg class="i chev"><use href="#i-down"/></svg></button>
+            <div class="gbody" id="gbody-down"></div>
+          </div>
+          <div class="group fix" id="grp-fix">
+            <button class="ghead" data-grp="fix" aria-expanded="false"><span class="ghic"><svg class="i"><use href="#i-wrench"/></svg></span><span class="ght"><b>Fixes</b><span id="gh-fix-sum"></span></span><span class="ghcount" id="gh-fix-count">–</span><svg class="i chev"><use href="#i-down"/></svg></button>
+            <div class="gbody" id="gbody-fix"></div>
+          </div>
+          <div class="group disc" id="grp-disc">
+            <button class="ghead" data-grp="disc" aria-expanded="false"><span class="ghic"><svg class="i"><use href="#i-globe"/></svg></span><span class="ght"><b>Discovered — not added yet</b><span id="gh-disc-sum"></span></span><span class="ghcount" id="gh-disc-count">–</span><svg class="i chev"><use href="#i-down"/></svg></button>
+            <div class="gbody" id="gbody-disc">
+              <div class="discmeta" id="discmeta"></div>
+              <div class="catchips" id="discstats"></div>
+              <div class="discctl">
+                <input id="discq" type="search" placeholder="Search name, IP or port…" autocomplete="off" aria-label="Search discovered services">
+                <div class="seg" id="discfilter"><button data-f="notadded" class="on">Not added</button><button data-f="new">New</button></div>
+                <button class="btn primary" id="discscan">Scan now</button>
+              </div>
+              <div id="discdive" class="divewrap"></div>
+              <div id="disclist"></div>
+            </div>
+          </div>
+          <div class="group agents" id="grp-agents">
+            <button class="ghead" data-grp="agents" aria-expanded="false"><span class="ghic"><svg class="i"><use href="#i-server"/></svg></span><span class="ght"><b>Agents</b><span id="gh-agents-sum"></span></span><span class="ghcount" id="gh-agents-count">–</span><svg class="i chev"><use href="#i-down"/></svg></button>
+            <div class="gbody" id="gbody-agents"></div>
+          </div>
+        </div>
+        <button class="btn primary fixall" id="sumfixall"><svg class="i"><use href="#i-backup"/></svg>Fix all connections</button>
+        <div id="sumjob"></div>
+        <div class="ver-foot">Watch Tower v1.0.0 &middot; 25 Nov 2026 &middot; Built by Adhip Pandey &middot; GeniusX6</div>
+      </div>
+    </section>
+
+    <!-- HOME: camera first, controls beside it, status along the bottom -->
+    <section class="view" id="v-home">
+      <div class="panel cam">
+        <div class="camhead"><span class="live">LIVE</span><b id="camname">Camera</b><span id="cambadges" style="display:flex;gap:6px"></span><div class="camsel" id="camsel"></div></div>
+        <div class="feed clickable" data-nav="cams" tabindex="0" role="button" title="Open Cameras"><video class="main" id="camvid" muted playsinline autoplay></video><img class="main" id="camimg" alt=""><div class="msg" id="cammsg">Connecting to camera…</div><span class="stamp" id="camstamp"></span><div class="lastp" id="lastp" style="display:none"></div></div>
+        <div class="camctl"><div class="ptz" id="ptz"></div><div class="toggles" id="camtoggles"></div><div class="counts" id="counts"></div></div>
+      </div>
+      <div class="side">
+        <div class="panel ctl"><div class="ph">Home controls<i></i><em id="ctlmeta"></em></div><div class="scroll"><div class="tiles" id="tiles"></div></div></div>
+        <div class="panel clickable" id="printerbox" data-nav="ha" tabindex="0" role="button" title="Open Home Assistant"></div>
+        <div class="btnrow subnav"><button class="btn" data-nav="ha">Home Assistant ↗</button><button class="btn" data-nav="cams">Cameras ↗</button></div>
+      </div>
+      <div class="strip" id="strip"></div>
+    </section>
+
+    <!-- SYSTEMS -->
+    <section class="view" id="v-sys">
+      <div class="col colscroll left">
+        <div class="panel"><div class="hero" id="hero"></div></div>
+        <div class="panel collapsible" data-grp="sys-nodes"><div class="ph">Proxmox nodes<i></i><em id="nodemeta"></em></div><div id="nodes"></div></div>
+        <div class="panel collapsible" data-grp="sys-syno"><div class="ph">Synology NAS<i></i><em id="synometa"></em></div><div id="syno"></div></div>
+        <div class="panel collapsible" data-grp="sys-storage"><div class="ph">Storage<i></i><em id="stormeta"></em></div><div id="storage"></div></div>
+      </div>
+      <div class="col">
+        <div class="panel collapsible" data-grp="sys-guests" style="flex:1;display:flex;flex-direction:column">
+          <div class="ph">Virtual machines &amp; containers<i></i><em id="gcount"></em></div>
+          <div id="guestdive" class="divewrap"></div>
+          <div class="scroll" id="gscroll" style="flex:1"><div id="guests"></div></div>
+        </div>
+      </div>
+      <div class="col colscroll right">
+        <div class="panel collapsible" data-grp="sys-backups"><div class="ph">Backups<i></i><em id="bkmeta"></em></div><div id="backups"></div></div>
+        <div class="panel collapsible" data-grp="sys-insights"><div class="ph">Watch Tower analysis<i></i><em id="sysinsmeta"></em></div><div id="insights"></div></div>
+        <div class="panel collapsible" data-grp="sys-events"><div class="ph">Activity<i></i><em id="evcount"></em></div><div class="tl" id="events"></div></div>
+        <div class="panel collapsible" data-grp="sys-lan"><div class="ph">Network<i></i><em id="lancount"></em></div><div class="lan" id="lan"></div></div>
+      </div>
+    </section>
+
+
+    <!-- MEDIA -->
+    <section class="view" id="v-media">
+      <div class="col colscroll">
+        <div class="panel collapsible" data-grp="media-vpn"><div class="ph">VPN<i></i><em id="vpnmeta"></em></div><div id="vpn"></div></div>
+        <div class="panel collapsible" data-grp="media-profiles"><div class="ph">VPN profiles<i></i><em id="profmeta"></em></div><div id="vpnjob"></div><div id="profiles"></div>
+          <div class="btnrow"><button class="btn primary" id="addprof">+ Add VPN profile</button></div></div>
+      </div>
+      <div class="col">
+        <div class="panel collapsible" data-grp="media-svcs" style="flex:1;display:flex;flex-direction:column"><div class="ph">Media services<i></i><em id="svcmeta"></em></div>
+          <div id="svcdive" class="divewrap"></div>
+          <div class="scroll" style="flex:1"><div class="svcgrid" id="svcs"></div></div></div>
+      </div>
+    </section>
+
+    <!-- INSIGHTS: what happened, from live state only — recent events timeline + deduped fixes -->
+    <section class="view" id="v-insights">
+      <div class="sumwrap">
+        <div class="panel"><div class="ph">Last 24 hours<i></i><em id="insmeta"></em></div><div class="catchips" id="insstats"></div></div>
+        <div class="panel"><div class="ph">Setup<i></i><em>first-run guide</em></div><div style="padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><span style="color:var(--tx2);font-size:13px">Reopen the setup guide — integrations, PIN and manager agents.</span><button class="btn btn-sm" id="reopenSetup">Setup guide</button></div></div>
+        <div class="panel"><div class="ph">Timeline<i></i><em id="instlmeta"></em></div><div class="tl" id="instimeline"></div></div>
+        <div class="panel"><div class="ph">Fixes<i></i></div><div id="insfixes"></div></div>
+        <div class="panel"><div class="ph">What's new — Watch Tower changelog<i></i><em>built by Adhip Pandey · GeniusX6</em></div><div class="tl" id="changelog">
+          <div class="ev"><b>v1.0.0 — Built by Adhip</b><p>Version 1.0.0, 25 Nov 2026: credit corrected to “Built by Adhip Pandey · GeniusX6”; one-command Proxmox installer and post-install setup guide added.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.11 — GeniusX6</b><p>Owner identity in the code and footer; snooze known-down items; health sparkline; TV auto-rotate; quick actions; shareable status page.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.10 — The eye</b><p>Original GX6 eye logo restored, animated and interactive — blinks, follows your finger, moods by live state.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.9 — Adhip's photo</b><p>Adhip's scuba photo on the tower, animated. Later swapped back to the eye.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.8 — No red dots</b><p>Red pupil dots removed from the avatar's eyes — exactly like the avatar.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.7 — Muse's avatar</b><p>Snowie replaced with Muse's own avatar: white 3D bunny, red eyes.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.6 — Big Snowie</b><p>Snowie made big and interactive — tap, drag, long-press, live-state reactions.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.5 — Snowie arrives</b><p>Adhip's real Snowie photo in the header.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.4 — Grouped + smart</b><p>Grouped Overview with deep dives; natural-language chat added (later removed as too complicated).</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.3 — Centred brand</b><p>GX6 Watch Tower centred in the header; 5 tabs: Overview, Fleet, Media &amp; VPN, Home, Insights.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.2 — Discovery merged</b><p>Discovery merged into Overview; open-source cleanup.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.1 — Discovery</b><p>Auto-discovery tab: services found across guests, add the ones to track.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261124.3 — Overlap fix</b><p>Systems-tab overlap fixed and verified 360–1920 px.</p><span>24 Nov 2026</span></div>
+        </div></div>
+      </div>
+    </section>
+
+    <section class="view" id="v-ha"><div class="frame" data-frame="ha"><div class="hint">Loading Home Assistant…</div><button class="frameopen" data-open-frame="ha">Open in Home Assistant ↗</button></div></section>
+    <section class="view" id="v-cams"><div class="frame" data-frame="cams"><div class="hint">Loading cameras…</div><button class="frameopen" data-open-frame="cams">Open cameras in Home Assistant ↗</button></div></section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="modal" id="wizmodal"><div class="sheet" id="wizsheet">
+  <h3>Set up Watch Tower</h3>
+  <div class="hint">First run — four quick steps. Nothing is installed, changed or saved until you say yes to that step.</div>
+  <div class="wizsteps" id="wizsteps"><span data-ws="1">1 · Welcome</span><span data-ws="2">2 · Connect</span><span data-ws="3">3 · Agents</span><span data-ws="4">4 · Done</span></div>
+  <div class="wizstep" data-step="1">
+    <p class="wztxt">Watch Tower is running at<br><b id="wz-url"></b></p>
+    <p class="wztxt" id="wz-pin-state"></p>
+    <div id="wz-pin-form">
+      <div class="fld"><label>PIN for VPN changes (4–8 digits)</label><input id="wz-pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
+      <div class="fld"><label>Repeat PIN</label><input id="wz-pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
+      <div class="err" id="wz-pinerr"></div>
+      <div class="btnrow"><button class="btn primary" id="wz-pinset">Set PIN</button></div>
+    </div>
+    <div class="btnrow"><button class="btn primary" data-wznext="2">Next: connect →</button><button class="btn" data-wzskip>Skip for now</button></div>
+  </div>
+  <div class="wizstep" data-step="2" hidden>
+    <div class="wizint"><h4>Home Assistant <span class="st" id="wz-ha-st"></span></h4>
+      <div class="fld"><label>Home Assistant URL</label><input id="wz-ha-url" type="text" autocomplete="off" placeholder="http://192.168.1.20:8123"></div>
+      <div class="fld"><label>Long-lived access token</label><input id="wz-ha-token" type="password" autocomplete="off"></div>
+      <div class="btnrow"><button class="btn btn-sm" data-wztest="homeassistant">Test connection</button></div>
+      <div class="testres" id="wz-ha-test"></div></div>
+    <div class="wizint"><h4>Proxmox <span class="st" id="wz-pve-st"></span></h4>
+      <div class="fld"><label>Proxmox node host / IP</label><input id="wz-pve-host" type="text" autocomplete="off" placeholder="192.168.1.10"></div>
+      <div class="fld"><label>API token ID</label><input id="wz-pve-id" type="text" autocomplete="off" placeholder="root@pam!watchtower"></div>
+      <div class="fld"><label>API token secret</label><input id="wz-pve-secret" type="password" autocomplete="off"></div>
+      <div class="btnrow"><button class="btn btn-sm" data-wztest="proxmox">Test connection</button></div>
+      <div class="testres" id="wz-pve-test"></div></div>
+    <div class="wizint"><h4>Media Docker (optional) <span class="st" id="wz-media-st"></span></h4>
+      <div class="fld"><label>Media agent URL</label><input id="wz-media-url" type="text" autocomplete="off" placeholder="http://192.168.1.30:9201"></div>
+      <div class="fld"><label>Media agent shared token</label><input id="wz-media-token" type="password" autocomplete="off"></div>
+      <div class="btnrow"><button class="btn btn-sm" data-wztest="media">Test connection</button></div>
+      <div class="testres" id="wz-media-test"></div></div>
+    <div class="err" id="wz-saveerr"></div>
+    <div class="btnrow"><button class="btn primary" id="wz-save">Save connections</button><button class="btn" data-wznext="3">Next: agents →</button><button class="btn" data-wzskip>Skip for now</button></div>
+  </div>
+  <div class="wizstep" data-step="3" hidden>
+    <p class="wztxt">Optional manager agents — one tiny LXC each. Tick the ones you want, then confirm each one. Nothing is installed without your yes.</p>
+    <div id="wz-agents"></div>
+    <div class="btnrow"><button class="btn primary" id="wz-install-agents">Install selected agents</button><button class="btn" data-wznext="4">Next: summary →</button><button class="btn" data-wzskip>Skip for now</button></div>
+    <div id="wz-agent-results"></div>
+  </div>
+  <div class="wizstep" data-step="4" hidden>
+    <div id="wz-summary"></div>
+    <div class="btnrow"><button class="btn primary" id="wz-finish">Finish setup</button><button class="btn" data-wzskip>Skip for now</button></div>
+  </div>
+</div></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="i-ha" viewBox="0 0 24 24"><path d="M3 12l9-8 9 8"/><path d="M5 10.5V20h14v-9.5"/><circle cx="12" cy="14" r="2"/><path d="M12 16v4"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5"/><path d="M6 8h12v3a6 6 0 0 1-12 0z"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.5"/><path d="M12 10.5c0-4 1-7 3.5-7 2 0 2.5 3-1 5.5M13.5 12c4 0 7 1 7 3.5 0 2-3 2.5-5.5-1M12 13.5c0 4-1 7-3.5 7-2 0-2.5-3 1-5.5M10.5 12c-4 0-7-1-7-3.5 0-2 3-2.5 5.5 1"/></symbol>
+  <symbol id="i-vac" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3"/></symbol>
+  <symbol id="i-blind" viewBox="0 0 24 24"><path d="M4 4h16M5 4v12h14V4M5 8h14M5 12h14M12 16v4"/></symbol>
+  <symbol id="i-print" viewBox="0 0 24 24"><path d="M4 20h16M6 20V5h12v15"/><path d="M9 9h6v4l-3 2-3-2z"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+  <symbol id="i-backup" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 4v4h4"/><path d="M12 8v4l3 2"/></symbol>
+  <symbol id="i-nas" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h8"/><circle cx="9" cy="16.5" r=".8"/><circle cx="12" cy="16.5" r=".8"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".9"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></symbol>
+  <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 1-9.9A6 6 0 0 1 19.5 10 4 4 0 0 1 18 18z"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3L2 20h20z"/><path d="M12 9.5V14M12 17.2v.3"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+  <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0-5.6 4.9L3 17.3V21h3.7l5.9-5.9a4 4 0 0 0 4.9-5.6l-3 3-2.5-.5-.5-2.5z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12c2.5-4.5 5.8-7 10-7s7.5 2.5 10 7c-2.5 4.5-5.8 7-10 7s-7.5-2.5-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.7 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M12 17v4"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="10" y="10" width="4" height="4"/><path d="M9 6V3M15 6V3M9 21v-3M15 21v-3M6 9H3M6 15H3M21 9h-3M21 15h-3"/></symbol>
+</svg>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const Q=new URLSearchParams(location.search);
+const B=location.pathname.startsWith('/wt')?'/wt':'';   // served at /wt/ on the HA relay origin (same origin as HA -> logins persist)
+const KIOSK=Q.has('kiosk'); if(KIOSK)document.body.classList.add('kiosk');
+const LOGO=`<svg viewBox="0 0 48 48" width="100%" height="100%"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4fd8ff"/><stop offset="1" stop-color="#9b7bff"/></linearGradient></defs>
+<path d="M24 3 42 13v22L24 45 6 35V13z" fill="none" stroke="url(#lg)" stroke-width="2"/><g class="eye-ball"><path d="M11 24c4-6.5 8.3-9.5 13-9.5S33 17.5 37 24c-4 6.5-8.3 9.5-13 9.5S15 30.5 11 24z" fill="none" stroke="url(#lg)" stroke-width="2"/>
+<circle class="eye-pupil" cx="24" cy="24" r="4.5" fill="url(#lg)"><animate attributeName="r" values="4.5;5.5;4.5" dur="3s" repeatCount="indefinite"/></circle></g></svg>`;
+document.querySelectorAll('[data-logo]').forEach(e=>e.innerHTML=LOGO);
+/* ---------- Animated eye logo — v20261125.11. Hooks existing 3s poll via window.__eyeMood. No new poll. No photo. ---------- */
+(function(){
+ var brand=document.querySelector('.brand'),logo=brand?brand.querySelector('.logo'):null,sub=document.getElementById('sub');
+ if(!brand||!logo||!sub)return;
+ var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ var tabLabel=sub.textContent||'Home',statusTimer=null,lastMood='ok',prevFixed=-1;
+ if(reduce){logo.querySelectorAll('animate').forEach(function(a){a.remove()});}
+ function setLook(x,y){logo.style.setProperty('--px',x+'px');logo.style.setProperty('--py',y+'px');}
+ function blink(){if(reduce)return;logo.classList.add('blink');setTimeout(function(){logo.classList.remove('blink')},160);}
+ function pulse(big){if(reduce)return;logo.classList.remove('pulse','bigpulse');void logo.offsetWidth;logo.classList.add(big?'bigpulse':'pulse');setTimeout(function(){logo.classList.remove('pulse','bigpulse')},big?1000:600);}
+ function glance(){if(reduce)return;setLook(2.5,0);setTimeout(function(){setLook(0,0)},600);}
+ function scheduleBlink(){setTimeout(function(){blink();if(!reduce&&Math.random()<0.4){setLook((Math.random()*6-3).toFixed(1),(Math.random()*4-2).toFixed(1));setTimeout(function(){setLook(0,0)},700);}scheduleBlink();},2600+Math.random()*3200);}
+ scheduleBlink();
+ document.addEventListener('pointermove',function(e){if(reduce)return;var r=logo.getBoundingClientRect();var cx=r.left+r.width/2,cy=r.top+r.height/2;var dx=e.clientX-cx,dy=e.clientY-cy;var m=Math.max(Math.abs(dx),Math.abs(dy),1);setLook(Math.max(-3.5,Math.min(3.5,dx/m*3.5)).toFixed(1),Math.max(-2.5,Math.min(2.5,dy/m*2.5)).toFixed(1));},{passive:true});
+ var lastY=window.scrollY||0,scrollT=null;
+ window.addEventListener('scroll',function(){if(reduce)return;var y=window.scrollY||0;var d=y-lastY;lastY=y;if(Math.abs(d)<4)return;setLook(0,d>0?2.5:-2.5);clearTimeout(scrollT);scrollT=setTimeout(function(){setLook(0,0)},500);},{passive:true});
+ function statusLine(){var d=last;if(!d)return 'Checking the homelab…';var sp=d.summary_page||{},v=(d.media&&d.media.vpn)||{},ex=v.exit||{};var s=(sp.up_count!=null?sp.up_count:0)+' up, '+(sp.down_count!=null?sp.down_count:0)+' down';if(v.connected)s+=' — VPN up, '+(ex.city||ex.country||'connected');else if(d.media)s+=' — VPN down';return s;}
+ function showStatus(long){sub.textContent=statusLine();clearTimeout(statusTimer);statusTimer=setTimeout(function(){sub.textContent=tabLabel},long?6000:4000);}
+ document.addEventListener('click',function(e){var n=e.target.closest('[data-nav]');if(!n)return;setTimeout(function(){tabLabel=sub.textContent||tabLabel;glance();},60);});
+ document.addEventListener('keydown',function(e){if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;setTimeout(function(){tabLabel=sub.textContent||tabLabel;glance();},60);});
+ brand.addEventListener('click',function(){blink();pulse(false);showStatus(false);});
+ var lpT=null;
+ brand.addEventListener('pointerdown',function(){clearTimeout(lpT);lpT=setTimeout(function(){pulse(true);blink();showStatus(true);},600);});
+ ['pointerup','pointerleave','pointercancel'].forEach(function(ev){brand.addEventListener(ev,function(){clearTimeout(lpT);});});
+ setTimeout(function(){setLook(2,0);pulse(false);setTimeout(function(){setLook(0,0)},600);},400);
+ window.__eyeMood=function(d){
+  if(!d)return;
+  var sp=d.summary_page||{},v=(d.media&&d.media.vpn)||{};
+  var down=sp.down_count||0,fixed=sp.fixed_count||0,mood='ok';
+  if(d.media&&d.media.ok===true&&v.connected===false)mood='alert';
+  else if(down>0)mood='worried';
+  else if(typeof sp.health==='number'&&sp.health>=95&&down===0)mood='happy';
+  if(mood!==lastMood){logo.classList.remove('mood-worried','mood-alert','mood-happy');if(mood!=='ok')logo.classList.add('mood-'+mood);lastMood=mood;}
+  if(prevFixed>=0&&fixed>prevFixed){pulse(false);blink();showStatus(false);}
+  prevFixed=fixed;
+ };
+})();
+
+const ic=(n,style='')=>`<svg class="i"${style?` style="${style}"`:''}><use href="#i-${n}"/></svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pct=v=>v==null||isNaN(v)?'–':Math.round(v*100)+'%';
+function bytes(b){if(!b)return'0 B';const u=['B','KB','MB','GB','TB','PB'];const i=Math.min(5,Math.floor(Math.log(b)/Math.log(1024)));return (b/1024**i).toFixed(i>2?1:0)+' '+u[i]}
+function dur(s){if(!s||s<0)return'–';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`}
+function ago(t){if(!t)return'never';const s=Date.now()/1000-t;return s<60?'just now':s<3600?Math.floor(s/60)+' min ago':s<86400?Math.floor(s/3600)+' h ago':Math.floor(s/86400)+' days ago'}
+const sevc=v=>v>=.9?'crit':v>=.75?'warn':'';
+
+/* ---------- toast + actions (optimistic UI) */
+let toastT;function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='toast on'+(err?' err':'');clearTimeout(toastT);toastT=setTimeout(()=>t.className='toast',2600)}
+const pending={};
+async function post(url,body){const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+async function call(entity_id,service,data,label){
+ try{await post(B+'/api/ha/call',{entity_id,service,data});if(label)toast(label)}
+ catch(e){toast((label?label+' – ':'')+'failed: '+e.message,true);delete pending[entity_id];if(last)render(last)}}
+function toggle(eid,name,curOn){pending[eid]={state:curOn?'off':'on',until:Date.now()+6000};if(last)render(last);
+ call(eid,'toggle',null,`${name}: turning ${curOn?'off':'on'}`)}
+const stateOf=(eid,s)=>{const p=pending[eid];if(p&&p.until>Date.now())return p.state;delete pending[eid];return s};
+
+/* ---------- views */
+const VIEWS=['summary','home','sys','media','ha','cams','insights'];
+const NAV_VIEWS=['summary','sys','media','home','insights']; // the 5 tabs in the header; ha/cams are sub-views of Home
+let view='summary';
+const HA_BASE=`${location.protocol}//${location.hostname}:8123`;
+const HA_PATH={ha:'/gx6-watch-tower/home',cams:'/gx6-watch-tower/cameras'};
+function show(v){if(!VIEWS.includes(v))v='summary';view=v;
+ VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
+ const tabV=(v==='ha'||v==='cams')?'home':v; // HA / Cameras highlight the Home tab
+ [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.v===tabV));
+ if(HA_PATH[v]){const fr=document.querySelector(`[data-frame="${v}"]`);if(!fr.querySelector('iframe')){const f=document.createElement('iframe');
+  f.src=(B?'':HA_BASE)+HA_PATH[v];f.allow='fullscreen; autoplay';f.onload=()=>{const h=fr.querySelector('.hint');if(h)h.remove()};fr.appendChild(f)}}
+ const want=v==='home'?'':'#'+v;if(location.hash!==want)history.replaceState(null,'',location.pathname+location.search+want);
+ try{localStorage.setItem('gx6.view',v)}catch(e){}
+ if(last)render(last);if(v==='home')camTick()}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+addEventListener('hashchange',()=>show(location.hash.slice(1)||'summary'));
+$('alerts').onclick=()=>show('sys');
+/* ---- UI overhaul: every section clickable ---- */
+function goTo(v,sel){show(v);if(sel)setTimeout(()=>{const el=document.querySelector(sel);if(!el)return;
+ el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')},140)}
+function sumDownTarget(t){return /Home Assistant/i.test(t)?'ha':'sys'}
+document.addEventListener('click',e=>{
+ const n=e.target.closest('[data-nav]');if(n){goTo(n.dataset.nav,n.dataset.target||null);return}
+ const sm=e.target.closest('[data-sum]');if(sm){openGroupAndGo(sm.dataset.sum);return}
+ const f=e.target.closest('[data-focus]');if(f){const el=document.getElementById(f.dataset.focus);
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}return}
+ const nd=e.target.closest('[data-nurl]');if(nd&&!e.target.closest('a')){window.open(nd.dataset.nurl,'_blank','noopener');return}
+ const lr=e.target.closest('[data-lan]');if(lr){goTo('sys');return}
+ const ins=e.target.closest('[data-ins]');if(ins){const t=ins.dataset.ins;
+  goTo(/vpn|media|gluetun/i.test(t)?'media':/home assistant/i.test(t)?'ha':'sys');return}
+ const ev=e.target.closest('[data-ev]');if(ev){goTo(ev.dataset.ev==='fix'?'media':'sys');return}
+ const sc=e.target.closest('[data-svcurl]');if(sc&&!e.target.closest('a,button')){const u=sc.dataset.svcurl;
+  if(u)window.open(u,'_blank','noopener');else toast('No web UI for this service');return}
+ const pf=e.target.closest('[data-pid]');if(pf&&!e.target.closest('button')){const m=(last&&last.media)||{};
+  const p=(m.profiles||[]).find(x=>x.id===pf.dataset.pid);if(p)profileForm(p);return}
+ const fo=e.target.closest('[data-open-frame]');if(fo){window.open(HA_BASE+HA_PATH[fo.dataset.openFrame],'_blank','noopener');return}
+});
+addEventListener('keydown',e=>{
+ if(e.target.matches('input,select,textarea')||$('modal').classList.contains('on'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const i=NAV_VIEWS.indexOf((view==='ha'||view==='cams')?'home':view);
+  show(NAV_VIEWS[(i+(e.key==='ArrowRight'?1:NAV_VIEWS.length-1))%NAV_VIEWS.length]);e.preventDefault();return}
+ if((e.key==='Enter'||e.key===' ')&&e.target.matches('[tabindex][data-nav],[tabindex][data-sum],[tabindex][data-nurl],[tabindex][data-lan],[tabindex][data-ins],[tabindex][data-ev],[tabindex][data-svcurl],[tabindex][data-pid],[tabindex][data-focus],[tabindex][data-gurl]')){e.preventDefault();e.target.click()}
+});
+
+/* ---------- night mode for the bedside iPad: auto 21:30–06:30, tap to peek */
+let nightPref='auto';try{nightPref=localStorage.getItem('gx6.night')||'auto'}catch(e){}
+function isNight(){if(nightPref!=='auto')return nightPref==='night';const n=new Date(),m=n.getHours()*60+n.getMinutes();return m>=21*60+30||m<6*60+30}
+function applyNight(){document.documentElement.classList.toggle('night',isNight());
+ const b=$('nightbtn');b.innerHTML=ic(nightPref==='night'?'moon':nightPref==='day'?'sun':'auto');b.classList.toggle('on',isNight());
+ b.title='Display: '+({auto:'auto night 21:30–06:30',night:'night (dimmed)',day:'day (full brightness)'}[nightPref])}
+$('nightbtn').onclick=e=>{e.stopPropagation();nightPref={auto:'night',night:'day',day:'auto'}[nightPref];try{localStorage.setItem('gx6.night',nightPref)}catch(_){}
+ applyNight();toast('Display: '+({auto:'auto night mode (21:30–06:30)',night:'night mode',day:'day mode'}[nightPref]))};
+let peekT;document.addEventListener('pointerdown',e=>{if(e.target.closest('#nightbtn')||!document.documentElement.classList.contains('night'))return;
+ document.documentElement.classList.add('peek');clearTimeout(peekT);peekT=setTimeout(()=>document.documentElement.classList.remove('peek'),45000)},true);
+applyNight();setInterval(applyNight,30000);
+$('tvbtn').innerHTML=ic('tv');
+/* TV auto-rotate (v20261125.11): in TV mode the dashboard cycles Overview → Fleet → Media & VPN → Home → Insights every 30 s. Any tap/key pauses it for 60 s. */
+let tvTimer=null,tvLastTouch=0;
+function tvRotate(){if(!document.body.classList.contains('tv'))return;if(Date.now()-tvLastTouch<60000)return;const i=NAV_VIEWS.indexOf(view);show(NAV_VIEWS[(i+1)%NAV_VIEWS.length]);}
+function tvStart(){if(tvTimer)return;tvTimer=setInterval(tvRotate,30000);}
+function tvStop(){if(tvTimer){clearInterval(tvTimer);tvTimer=null;}}
+document.addEventListener('pointerdown',()=>{tvLastTouch=Date.now()});
+document.addEventListener('keydown',()=>{tvLastTouch=Date.now()});
+$('tvbtn').onclick=()=>{const on=document.body.classList.toggle('tv');try{localStorage.setItem('gx6.tv',on?'1':'')}catch(_){}
+ if(on){tvStart();toast('TV mode: large text, auto-rotating tabs every 30 s — tap to pause')}else{tvStop();toast('TV mode off')}};
+try{if(localStorage.getItem('gx6.tv')){document.body.classList.add('tv');tvStart()}}catch(_){}
+
+/* ---------- keep the tablet screen awake */
+let wake=null;async function keepAwake(){try{if('wakeLock' in navigator&&document.visibilityState==='visible'&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>wake=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{keepAwake();if(document.hidden)stopVideo();else camTick()});document.addEventListener('pointerdown',keepAwake,{once:true});keepAwake();
+
+/* ---------- header */
+const WX={'clear-night':'Clear','cloudy':'Cloudy','fog':'Fog','hail':'Hail','lightning':'Storm','lightning-rainy':'Storm','partlycloudy':'Partly cloudy','pouring':'Heavy rain','rainy':'Rain','snowy':'Snow','sunny':'Sunny','windy':'Windy','exceptional':'Alert'};
+function renderHeader(d){
+ const s=d.summary,ha=d.ha||{};
+ $('sub').textContent=`${s.nodes_online}/${s.nodes} nodes · ${s.running}/${s.guests} guests · ${ha.online?'HA online':'HA offline'}`;
+ const w=ha.weather;$('weather').style.display=w?'':'none';if(w)$('weather').innerHTML=`${ic('cloud')}<b>${w.temp!=null?Math.round(w.temp)+'°':''}</b>${esc(WX[w.state]||w.state)}`;
+ const p=(ha.people||[]);$('people').style.display=p.length?'':'none';
+ $('people').innerHTML=p.map(x=>`${ic('user')}<b>${esc(x.name.split(' ')[0])}</b>${esc(x.state==='home'?'Home':x.state==='not_home'?'Away':x.state)}`).join(' ');
+ const crit=s.crit,warn=s.warn,a=$('alerts');a.className='chip alert '+(crit?'crit':warn?'warn':'ok');
+ a.innerHTML=`<span class="dot" style="--c:${crit?'var(--crit)':warn?'var(--warn)':'var(--ok)'}"></span><b>${crit?crit+' critical':warn?warn+' warning'+(warn>1?'s':''):'All clear'}</b>`;
+ const hp=$('healthpill');hp.innerHTML=`<span class="dot" style="--c:${s.health>=85?'var(--ok)':s.health>=60?'var(--warn)':'var(--crit)'}"></span><b>${s.health}% healthy</b>`;
+ const vp=(d.media&&d.media.vpn)||{};const vpn=$('vpnpill');vpn.innerHTML=`${ic(vp.connected?'lock':'unlock')}<b>${vp.connected?'VPN on':'VPN down'}</b>`;
+}
+
+/* ---------- HOME view */
+let camId=null;try{camId=localStorage.getItem('gx6.cam')}catch(e){}
+const CAM_LABEL=[[/_led$/,'Status LED'],[/_motion_detection$/,'Motion alerts'],[/_person_detection$/,'Person alerts'],[/_detect$/,'AI detection'],[/_recordings$/,'Recording']];
+const camLabel=id=>{for(const [r,l] of CAM_LABEL)if(r.test(id))return l;return 'Camera on'};
+function renderCam(ha){
+ const cams=(ha&&ha.cameras)||[];const printers=(ha&&ha.printers)||[];
+ const list=cams.map(c=>({id:c.id,name:c.name.replace(/ Live view$/,'')}));
+ printers.forEach(p=>{if(p.camera&&!list.find(x=>x.id===p.camera))list.push({id:p.camera,name:'3D printer'})});
+ if(!list.find(x=>x.id===camId))camId=list[0]&&list[0].id;
+ $('camsel').innerHTML=list.length>1?list.map(c=>`<button data-cam="${esc(c.id)}" class="${c.id===camId?'on':''}">${esc(c.name)}</button>`).join(''):'';
+ const cur=list.find(x=>x.id===camId);$('camname').textContent=cur?cur.name:'No camera';
+ if(!cur){$('cammsg').style.display='flex';$('cammsg').textContent=ha&&ha.configured?'No camera found in Home Assistant':'Waiting for Home Assistant…';$('camimg').style.display='none'}
+ const cc=(ha&&ha.camera_controls||{})[camId]||{switches:[],ptz:[],counts:{}};
+ $('cambadges').innerHTML=(cc.person_now==='on'?`<span class="badge hot">${ic('user')}Person</span>`:'')+(cc.motion_now==='on'?`<span class="badge">Motion</span>`:'');
+ const P={tilt_up:['up',2],pan_left:['left',4],pan_right:['right',6],tilt_down:['down',8]};
+ $('ptz').style.display=cc.ptz.length?'':'none';
+ $('ptz').innerHTML=Array.from({length:9},(_,i)=>{const d=Object.keys(P).find(k=>P[k][1]===i+1&&cc.ptz.includes(k));
+  return d?`<button data-ptz="${d}" title="${d.replace('_',' ')}">${ic(P[d][0])}</button>`:'<span></span>'}).join('');
+ $('camtoggles').innerHTML=cc.switches.map(s=>{const st=stateOf(s.id,s.state),on=st==='on',off=st==='unavailable';
+  return `<button class="tg ${on?'on':''} ${off?'off-line':''}" data-tg="${esc(s.id)}" data-name="${esc(camLabel(s.id))}" data-on="${on?1:0}"><span class="sw"></span>${esc(camLabel(s.id))}</button>`}).join('');
+ const cnt=Object.entries(cc.counts||{}).filter(([k,v])=>v!=='unavailable');
+ $('counts').innerHTML=cnt.map(([k,v])=>`<span class="cnt ${+v>0?'hot':''}">${k[0].toUpperCase()+k.slice(1)} <b>${esc(v)}</b></span>`).join('');
+ const lp=$('lastp');if(cc.last_person&&cnt.length){lp.style.display='flex';lp.innerHTML=`<img src="${B}/api/ha/img/${encodeURIComponent(cc.last_person)}?t=${Math.floor(Date.now()/30000)}" alt="">Last person`;
+  lp.querySelector('img').onerror=()=>lp.style.display='none'}else lp.style.display='none';
+}
+
+/* ---------- live video: WebRTC via Home Assistant (sub-second); falls back to HLS on Apple, then to live frames */
+const APPLE=/Apple/.test(navigator.vendor||'');
+let vidCam=null,vidFails=0,usingVideo=false,retryPending=false,pc=null,rtcSid=null,rtcKA=null;
+function freshVideo(){const old=$('camvid');const v=document.createElement('video');v.id='camvid';v.className='main';v.muted=true;v.playsInline=true;v.autoplay=true;
+ v.setAttribute('muted','');v.setAttribute('playsinline','');old.replaceWith(v);return v}
+function stopVideo(){clearInterval(window.__vwd);clearInterval(rtcKA);
+ if(pc){try{pc.close()}catch(e){}pc=null}
+ if(rtcSid){post(B+'/api/ha/webrtc/close',{sid:rtcSid}).catch(()=>{});rtcSid=null}
+ const v=$('camvid');v.onerror=null;v.onplaying=null;freshVideo();
+ if(usingVideo)$('camimg').style.display='';usingVideo=false;vidCam=null}
+function watchdog(v,eid,label){let lastT=-1,still=0;clearInterval(window.__vwd);
+ window.__vwd=setInterval(()=>{if(vidCam!==eid){clearInterval(window.__vwd);return}
+  if(v.paused&&v.readyState>=2)v.play().catch(()=>{});
+  if(usingVideo){still=v.currentTime===lastT?still+1:0;lastT=v.currentTime;if(still>=4)retryVideo(eid)}},2000);
+ v.onplaying=()=>{usingVideo=true;vidFails=0;$('camimg').style.display='none';$('cammsg').style.display='none';$('camstamp').textContent=label}}
+async function startRTC(eid,v){
+ pc=new RTCPeerConnection({iceServers:[]});
+ pc.addTransceiver('video',{direction:'recvonly'});pc.addTransceiver('audio',{direction:'recvonly'});
+ const ms=new MediaStream();pc.ontrack=e=>{ms.addTrack(e.track);if(v.srcObject!==ms){v.srcObject=ms;v.play().catch(()=>{})}};
+ await pc.setLocalDescription(await pc.createOffer());
+ await new Promise(ok=>{if(pc.iceGatheringState==='complete')return ok();const t=setTimeout(ok,2000);
+  pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(t);ok()}})});
+ const r=await post(B+'/api/ha/webrtc',{entity_id:eid,offer:pc.localDescription.sdp});
+ rtcSid=r.sid;window.__rtc={answerCands:(r.candidates||[]).length,late:0};await pc.setRemoteDescription({type:'answer',sdp:r.answer});
+ for(const c of r.candidates||[]){try{await pc.addIceCandidate(c)}catch(e){}}
+ const sid=rtcSid;(async()=>{for(let i=0;i<16&&rtcSid===sid&&pc&&pc.iceConnectionState!=='connected'&&pc.iceConnectionState!=='completed';i++){   // pull trickled candidates
+   try{const p=await post(B+'/api/ha/webrtc/poll',{sid});for(const c of p.candidates||[]){window.__rtc.late++;try{await pc.addIceCandidate(c)}catch(e){}}}catch(e){}
+   await new Promise(r=>setTimeout(r,500))}})();
+ pc.onicecandidate=e=>{if(e.candidate&&rtcSid)post(B+'/api/ha/webrtc/candidate',{sid:rtcSid,candidate:e.candidate.toJSON()}).catch(()=>{})};
+ pc.onconnectionstatechange=()=>{if(['failed','disconnected','closed'].includes(pc&&pc.connectionState)&&vidCam===eid)retryVideo(eid)};
+ rtcKA=setInterval(()=>{if(rtcSid)post(B+'/api/ha/webrtc/keepalive',{sid:rtcSid}).catch(()=>{})},10000);
+}
+async function startHLS(eid,v){const j=await (await fetch(`${B}/api/ha/stream/${encodeURIComponent(eid)}?new=1`,{cache:'no-store'})).json();
+ if(!j.url)throw new Error(j.error||'no stream');v.onerror=()=>{if(vidCam===eid)retryVideo(eid)};v.src=j.url;v.play().catch(()=>{})}
+async function startVideo(eid){
+ if(!eid||!eid.startsWith('camera.')||view!=='home'||vidFails>4)return;
+ stopVideo();vidCam=eid;const v=freshVideo();
+ const useHLS=APPLE&&vidFails>=2&&!window.RTCPeerConnection;   // WebRTC first; Apple HLS only if WebRTC is unavailable
+ try{if(window.RTCPeerConnection&&vidFails<3){watchdog(v,eid,'LIVE');await startRTC(eid,v)}
+  else if(APPLE){watchdog(v,eid,'LIVE · HLS');await startHLS(eid,v)}
+  else throw new Error('no video path')}
+ catch(e){retryVideo(eid)}}
+function retryVideo(eid){if(retryPending)return;vidFails++;stopVideo();
+ if(vidFails<=4){retryPending=true;setTimeout(()=>{retryPending=false;startVideo(eid)},3000*vidFails)}}
+let camBusy=false,camFail=0;
+let stillAt=0;
+function camTick(){if(view==='home'&&camId&&!usingVideo&&!retryPending&&vidCam!==camId)startVideo(camId);
+ if(vidFails<3&&Date.now()-stillAt<10000&&!usingVideo&&$('camimg').src)return;stillAt=Date.now();
+ if(view!=='home'&&vidCam)stopVideo();
+ if(view!=='home'||!camId||camBusy||document.hidden||usingVideo)return;camBusy=true;const im=new Image();
+ im.onload=()=>{$('camimg').src=im.src;$('camimg').style.display='';$('cammsg').style.display='none';camBusy=false;camFail=0;
+  $('camstamp').textContent=new Date().toLocaleTimeString([], {hour12:false})};
+ im.onerror=()=>{camBusy=false;if(++camFail>3){$('cammsg').style.display='flex';$('cammsg').textContent='Camera not responding – retrying…'}};
+ im.src=`${B}/api/ha/img/${encodeURIComponent(camId)}?t=${Date.now()}${vidFails>=3?'&live=1':''}`}
+setInterval(camTick,1000);
+$('camsel').onclick=e=>{const b=e.target.closest('[data-cam]');if(!b)return;camId=b.dataset.cam;vidFails=0;stopVideo();try{localStorage.setItem('gx6.cam',camId)}catch(_){};if(last)render(last);camTick()};
+let ptzBusy=0;$('ptz').onclick=e=>{const b=e.target.closest('[data-ptz]');if(!b)return;if(Date.now()<ptzBusy){toast('Camera is still moving…');return}ptzBusy=Date.now()+4000;
+ call('script.gx6_camera_move','turn_on',{direction:b.dataset.ptz},'Moving camera '+b.dataset.ptz.split('_')[1])};
+$('camtoggles').onclick=e=>{const b=e.target.closest('[data-tg]');if(b)toggle(b.dataset.tg,b.dataset.name,b.dataset.on==='1')};
+
+function tileIcon(c){const d=c.id.split('.')[0];return d==='light'?'bulb':d==='fan'?'fan':d==='vacuum'?'vac':d==='cover'?'blind':'plug'}
+function renderTiles(ha){
+ const cs=(ha&&ha.controls)||[];const order={light:0,switch:1,fan:2,cover:3,vacuum:4};
+ const sorted=cs.slice().sort((a,b)=>(order[a.id.split('.')[0]]??9)-(order[b.id.split('.')[0]]??9)||a.name.localeCompare(b.name));
+ const onN=cs.filter(c=>['on','open'].includes(stateOf(c.id,c.state))).length;
+ $('ctlmeta').textContent=ha&&ha.online?`${onN} on`:'';
+ $('tiles').innerHTML=sorted.map(c=>{const d=c.id.split('.')[0],st=stateOf(c.id,c.state),off=st==='unavailable';
+  if(d==='vacuum'){const busy=/clean|return|spot|zone|segment/i.test(st+' '+(c.status||''));
+   return `<div class="tile wide ${off?'off-line':''}"><div class="ic">${ic('vac')}</div><div class="grow"><div class="nm">${esc(c.name)}</div>
+    <div class="st">${off?'Offline':esc(String(c.status||st).replace(/_/g,' '))}${c.battery!=null?' · '+esc(c.battery)+'%':''}</div></div>
+    <div class="acts"><button data-act="${esc(c.id)}" data-svc="${busy?'pause':'start'}" data-name="${esc(c.name)}">${busy?'Pause':'Clean'}</button><button data-act="${esc(c.id)}" data-svc="return_to_base" data-name="${esc(c.name)}">Dock</button></div></div>`}
+  const on=st==='on'||st==='open';
+  const pw=c.power!=null&&c.power!=='unavailable'&&!isNaN(+c.power)?` · ${Math.round(+c.power)} W`:'';
+  const sub=off?'Offline':(d==='cover'?(on?'Open':'Closed'):(on?'On':'Off'))+(d==='switch'?pw:'');
+  return `<button class="tile ${d==='switch'?'plug':''} ${on?'on':''} ${off?'off-line':''}" data-tile="${esc(c.id)}" data-name="${esc(c.name)}" data-on="${on?1:0}">
+   <div class="ic">${ic(tileIcon(c))}</div><div><div class="nm">${esc(c.name)}</div><div class="st">${sub}</div></div></button>`}).join('')
+  ||`<div class="note" style="grid-column:1/-1">${ha&&ha.configured?'No lights or plugs found in Home Assistant.':'Waiting for Home Assistant…'}</div>`;
+}
+$('tiles').onclick=e=>{const a=e.target.closest('[data-act]');if(a){call(a.dataset.act,a.dataset.svc,null,`${a.dataset.name}: ${a.textContent.toLowerCase()}`);return}
+ const t=e.target.closest('[data-tile]');if(t&&!t.classList.contains('off-line'))toggle(t.dataset.tile,t.dataset.name,t.dataset.on==='1')};
+
+function fmtRemain(v,u){const n=parseFloat(v);if(isNaN(n))return v||'–';const m=/^h/i.test(u||'')?n*60:/^s/i.test(u||'')?n/60:n;const h=Math.floor(m/60),mm=Math.round(m%60);return h?`${h}h ${mm}m`:`${mm}m`}
+function ring(p,size,col,txt){const R=size/2-6,C=2*Math.PI*R;return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><circle cx="${size/2}" cy="${size/2}" r="${R}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="7"/>
+ <circle cx="${size/2}" cy="${size/2}" r="${R}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C*Math.max(0,Math.min(100,p))/100} ${C}" style="transition:stroke-dasharray 1s"/></svg><b style="font-size:${Math.round(size/4.4)}px;color:${col}">${txt}</b></div>`}
+function renderPrinter(ha){
+ const p=((ha&&ha.printers)||[])[0];const box=$('printerbox');
+ if(!p){box.innerHTML=`<div class="ph">3D printer<i></i><em>P1S</em></div><div class="printer"><div class="picon">${ic('print')}</div>
+  <div class="note">On the network, not linked yet. In Home Assistant: <b>Settings → Devices &amp; services → Add integration → Bambu Lab</b>.</div></div>`;return}
+ const act=/running|printing|prepare|pause/i.test(p.status||''),pc=parseFloat(p.progress)||0,col=/fail|error/i.test(p.status||'')?'var(--crit)':act?'var(--cyan)':'var(--idle)';
+ const title=p.subtask||p.task||p.file||'Idle';
+ box.innerHTML=`<div class="ph">3D printer<i></i><em>${esc(p.name||'P1S')}</em></div><div class="printer">${ring(pc,78,col,Math.round(pc)+'%')}
+  <div class="pinfo"><div class="t" title="${esc(title)}">${esc(act?title:'Idle')}</div>
+   <div><span class="m">${esc(p.status||'?')}</span>${p.stage&&p.stage!==p.status?' · '+esc(p.stage):''}</div>
+   ${act?`<div>Layer <span class="m">${esc(p.layer||'–')}/${esc(p.layers||'–')}</span> · <span class="m">${fmtRemain(p.remaining,p.remaining_unit)}</span> left</div>`:''}
+   <div>Nozzle <span class="m">${esc(p.nozzle||'–')}°</span> · Bed <span class="m">${esc(p.bed||'–')}°</span></div></div>
+  ${p.cover?`<img class="pthumb" src="${B}/api/ha/img/${encodeURIComponent(p.cover)}?t=${Math.floor(Date.now()/60000)}" alt="">`:''}</div>`;
+}
+function synoSummary(d){const s=(d.ha&&d.ha.synology)||[];
+ const vol=s.find(x=>/volume.*(used|usage)/i.test(x.name)&&x.unit==='%');const st=s.find(x=>/volume.*status/i.test(x.name));
+ const temp=s.find(x=>/temperature/i.test(x.name)&&!/drive|disk/i.test(x.name));
+ if(s.length)return {ok:!(st&&!/normal|ok/i.test(st.state)),val:vol?Math.round(+vol.state)+'% used':(st?st.state:'online'),sub:temp?`${Math.round(+temp.state)}°C · ${st?st.state:'DSM'}`:(st?st.state:'via Home Assistant')};
+ const nfs=d.storage.find(x=>x.name==='Synology-Data'&&x.status==='available');
+ return nfs?{ok:true,val:Math.round(nfs.pct*100)+'% used',sub:`${bytes(nfs.total-nfs.used)} free`}:{ok:false,val:'offline',sub:'NAS not reachable'}}
+function bkSummary(d){const g=d.guests.filter(x=>x.backup&&x.mode!=='ignore'),ok=g.filter(x=>x.backup.state==='ok').length;
+ return {ok,total:g.length,run:d.backups&&d.backups.running,queue:(d.backups&&d.backups.queue||[]).length}}
+function renderStrip(d){
+ const s=d.summary,ha=d.ha||{},bk=bkSummary(d),sy=synoSummary(d),h=s.health;
+ const items=[
+  {cls:h>=85?'ok':h>=60?'warn':'crit',icon:'shield',val:`Health ${h}`,sub:s.crit?`${s.crit} critical`:s.warn?`${s.warn} warning${s.warn>1?'s':''}`:'All systems normal'},
+  (()=>{const m=d.media||{};if(!m.ok)return {cls:'warn',icon:'lock',val:'VPN unknown',sub:'media agent offline',go:'media'};const vs=vpnState(m);
+    return {cls:vs.ok?'ok':'crit',icon:vs.ok?'lock':'unlock',val:vs.ok?'VPN protected':m.vpn&&m.vpn.connected?'Apps unprotected':'VPN down',sub:`${pn(m.vpn.provider)}${m.vpn.countries?' · '+m.vpn.countries:''}`,go:'media'}})(),
+  {cls:s.running===s.guests?'ok':'',icon:'server',val:`${s.running}/${s.guests} running`,sub:`${s.vms} VMs · ${s.cts} containers`},
+  {cls:bk.run?'':bk.ok===bk.total?'ok':'warn',icon:'backup',val:bk.run?'Backing up':`${bk.ok}/${bk.total} backed up`,sub:bk.run?`${bk.run.name}${bk.queue?' · '+bk.queue+' queued':''}`:'to '+((d.backups||{}).target||'NAS')},
+  {cls:sy.ok?'ok':'crit',icon:'nas',val:'Synology '+sy.val,sub:sy.sub},
+  {cls:ha.online?((ha.offline_devices||[]).length?'warn':'ok'):'crit',icon:'ha',val:ha.online?'Home Assistant':'HA offline',sub:ha.online?`${(ha.offline_devices||[]).length} offline · ${(ha.updates||[]).length} updates`:'not reachable'},
+  {cls:'vio',icon:'wifi',val:`${s.lan} devices`,sub:'on your network'},
+  {cls:s.fixes_24h?'vio':'ok',icon:'bolt',val:`${s.fixes_24h} auto-fixes`,sub:'last 24 hours'}];
+ $('strip').innerHTML=items.map(x=>`<button class="st-t ${x.cls}" data-go="${x.go||'sys'}"><div class="ic">${ic(x.icon)}</div><div class="tx"><b>${esc(x.val)}</b><span>${esc(x.sub)}</span></div></button>`).join('');
+}
+$('strip').onclick=e=>{const b=e.target.closest('[data-go]');if(b)show(b.dataset.go)};
+
+/* ---------- SYSTEMS view */
+function gauge(v,label){const r=24,c=2*Math.PI*r,f=Math.max(0,Math.min(1,v||0));const col=f>=.9?'var(--crit)':f>=.75?'var(--warn)':'url(#gg)';
+ return `<div class="gg"><svg viewBox="0 0 60 60"><defs><linearGradient id="gg"><stop offset="0" stop-color="#4fd8ff"/><stop offset="1" stop-color="#9b7bff"/></linearGradient></defs>
+ <circle cx="30" cy="30" r="${r}" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="5"/><circle cx="30" cy="30" r="${r}" fill="none" stroke="${col}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c*f} ${c}"/></svg>
+ <div class="gv">${v==null?'–':pct(f)}</div><small>${label}</small></div>`}
+function spark(h,color){if(!h||h.length<2)h=[0,0];const n=h.length,mx=Math.max(.05,...h)*1.15;const pts=h.map((v,i)=>`${(i/(n-1)*100).toFixed(1)},${(24-v/mx*22).toFixed(1)}`).join(' ');
+ return `<svg viewBox="0 0 100 24" preserveAspectRatio="none"><polygon points="0,24 ${pts} 100,24" fill="${color}" opacity=".12"/><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" vector-effect="non-scaling-stroke"/></svg>`}
+function cardClass(g){if(g.mode==='ignore')return'idle';const s=g.issues.map(i=>i.sev);if(s.includes('crit'))return'crit';if(s.includes('warn'))return'warn';return g.status==='running'?'':'idle'}
+const BKC={ok:'var(--ok)',stale:'var(--warn)',none:'var(--crit)',running:'#7fb6ff',queued:'#7fb6ff'};
+function bkLine(g){const b=g.backup;if(!b)return'';
+ const txt=b.state==='running'?`Backing up now · ${esc(b.reason||'')}`:b.state==='queued'?`Queued · ${esc(b.reason||'')}`:
+  b.last?`${ago(b.last)} · ${esc(b.where)} · ${bytes(b.size)}`:'No backup yet';
+ const dis=b.state==='running'||b.state==='queued';
+ return `<div class="bk"><span class="dot" style="--c:${BKC[b.state]||'var(--idle)'}"></span><span class="w">${txt}</span>
+  <button class="btn btn-sm" data-bk="${esc(g.key)}" data-name="${esc(g.name)}" ${dis?'disabled':''}>${dis?(b.state==='running'?'Running':'Queued'):'Back up now'}</button></div>`}
+function guestCard(g){
+ const cls=cardClass(g),run=g.status==='running',mem=g.maxmem?g.mem/g.maxmem:0,disk=g.maxdisk&&g.disk?g.disk/g.maxdisk:null;
+ const ipTxt=g.url?`<a href="${esc(g.url)}" target="_blank" rel="noopener">${esc(g.primary_ip)}</a>`:esc(g.primary_ip);
+ const svcs=(run&&g.services&&g.services.length)?`<div class="svcs">${g.services.slice(0,6).map(x=>`<a class="svc" href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}${x.added?' ★':''}</a>`).join('')}</div>`:'';
+ const ipline=g.primary_ip?`<div class="ip">${ipTxt}<small>${esc(g.ip_source||'')}</small><span class="rtt">${g.reachable===false?'<span style="color:var(--crit)">no reply</span>':g.rtt!=null?g.rtt.toFixed(1)+' ms':''}</span></div>`:`<div class="ip" style="color:var(--tx3)">${run?'discovering IP…':'stopped'}</div>`;
+ const iss=g.issues.filter(i=>i.code!=='netwide').slice(0,2).map(i=>`<div class="iss ${i.sev}">${esc(i.msg)}</div>`).join('');
+ return `<div class="card ${cls} clickable" data-gkey="${esc(g.key)}" data-gurl="${esc(g.url||((g.services||[])[0]||{}).url||'')}" tabindex="0" role="button" title="${run?'Open service':'Guest stopped — click for details'}"><div class="body"><div class="ct"><span class="dot" style="--c:var(--c)"></span><b>${esc(g.name)}</b><span class="tag ${g.type==='qemu'?'vm':'ct'}">${g.type==='qemu'?'VM':'CT'} ${g.vmid}</span><span class="hs">${g.health==null?esc(g.status):g.health}</span></div>
+  ${ipline}${svcs}<div class="stats">${run?`<div class="spark"><span style="width:52px">CPU <b class="mono" style="color:var(--tx)">${pct(g.cpu_pct)}</b></span>${spark(g.cpu_hist,g.cpu_pct>.9?'#ff4d6a':'#4fd8ff')}</div>`:''}
+  <div><div class="k">Memory<b>${run?bytes(g.mem):'–'}</b></div><div class="bar2"><i class="${g.type==='qemu'&&!g.agent_ok?'':sevc(mem)}" style="width:${run?Math.min(1,mem)*100:0}%"></i></div></div>
+  <div><div class="k">Disk<b>${disk!=null?pct(disk):bytes(g.maxdisk)}</b></div><div class="bar2"><i class="${sevc(disk||0)}" style="width:${(disk||0)*100}%"></i></div></div></div>
+  ${iss}</div>${bkLine(g)}</div>`}
+function renderSys(d){
+ const s=d.summary,h=s.health,hc=h>=85?'var(--ok)':h>=60?'var(--warn)':'var(--crit)';
+ $('nodemeta').textContent=`${d.nodes.filter(n=>n.online).length}/${d.nodes.length} online`;
+ $('stormeta').textContent=`${d.storage.filter(x=>x.status==='available').length}/${d.storage.length} available`;
+ $('sysinsmeta').textContent=`${d.insights.length} notes`;
+ $('hero').innerHTML=`${ring(h,104,hc,h)}<p>Fleet health across <b>${s.guests}</b> guests on <b>${s.nodes}</b> nodes. Auto-fix <b style="color:${s.autofix?'var(--ok)':'var(--warn)'}">${s.autofix?'on':'off'}</b>, checking every <b>${s.interval}s</b>.<br>${s.fix_total} fixes applied since ${new Date(s.since*1000).toLocaleDateString()}.</p>`;
+ $('nodes').innerHTML=d.nodes.map(n=>`<div class="node clickable" data-nurl="${esc(n.url||'https://'+n.host+':8006/')}" tabindex="0" role="button" title="Open ${esc(n.name)} in Proxmox"><div class="nh"><span class="dot" style="--c:${n.online?'var(--ok)':'var(--crit)'}"></span><b>${esc(n.name)}</b><a href="${esc(n.url||'https://'+n.host+':8006/')}" target="_blank" rel="noopener">${esc(n.host)}</a></div>
+  ${n.online?`<div class="gauges">${gauge(n.cpu,'CPU')}${gauge(n.maxmem?n.mem/n.maxmem:0,'RAM')}${gauge(n.rootfs,'Root')}</div>
+  <div class="meta"><span>up ${dur(n.uptime)}</span><span>${n.maxcpu} cores · ${bytes(n.maxmem)}</span></div><div class="meta"><span>${esc((n.pve||'').split('/').slice(0,2).join(' '))}</span><span>load ${(n.load||[])[0]??'–'}</span></div>`
+  :`<div class="iss crit">${esc((n.issues[0]||{}).msg||'offline')}</div>`}</div>`).join('');
+ const sy=(d.ha&&d.ha.synology)||[];const nfs=d.storage.find(x=>x.name==='Synology-Data'&&x.status==='available');
+ const pick=(re,unit)=>sy.filter(x=>re.test(x.name)&&(!unit||x.unit===unit));
+ let sh='';
+ if(sy.length){const rows=[...pick(/cpu.*(total|load|utili)/i,'%').slice(0,1),...pick(/memory.*(usage|real)/i,'%').slice(0,1),...pick(/volume.*(used|usage)/i,'%'),...pick(/volume.*status/i),
+   ...pick(/temperature/i).slice(0,4),...pick(/(drive|disk).*status/i).slice(0,4),...pick(/uptime|last boot/i).slice(0,1)];
+  sh=`<div class="kv">${rows.map(x=>`<span>${esc(x.name.replace(/^\S+\s+/,''))}</span><b>${esc(isNaN(+x.state)?x.state:Math.round(+x.state*10)/10)}${esc(x.unit&&!isNaN(+x.state)?' '+x.unit:'')}</b>`).join('')}</div>`;
+  $('synometa').textContent='DSM'}
+ else{$('synometa').textContent='not linked';sh=`<div class="note">Disk health, temperatures and volume status appear here once the Synology is linked in Home Assistant (<b>Settings → Devices &amp; services</b>, waiting under “Discovered”).</div>`}
+ if(nfs)sh+=`<div class="st" style="margin-top:12px"><div class="row"><b>Proxmox share (NFS)</b><span>${bytes(nfs.used)} / ${bytes(nfs.total)}</span></div><div class="bar2"><i class="${sevc(nfs.pct)}" style="width:${nfs.pct*100}%"></i></div></div>`;
+ $('syno').innerHTML=sh;
+ $('storage').innerHTML=d.storage.filter(x=>x.status==='available'||x.issues.length).map(x=>`<div class="st"><div class="row"><b>${esc(x.name)} <span>· ${esc(x.node.replace('pve-node-',''))}</span></b><span>${x.status!=='available'?'<b style="color:var(--crit)">OFFLINE</b>':`${bytes(x.used)} / ${bytes(x.total)}`}</span></div>
+  <div class="bar2"><i class="${x.status!=='available'?'crit':sevc(x.pct||0)}" style="width:${x.status!=='available'?100:(x.pct||0)*100}%"></i></div>${x.eta_days!=null?`<div class="iss">full in ~${x.eta_days.toFixed(1)} days</div>`:''}</div>`).join('');
+ const by={};d.guests.forEach(g=>(by[g.node]=by[g.node]||[]).push(g));const rank=g=>({crit:0,warn:1,'':2,idle:3}[cardClass(g)]);
+ $('guests').innerHTML=d.nodes.map(n=>n.name).sort().map(n=>{const gs=(by[n]||[]).sort((a,b)=>rank(a)-rank(b)||a.vmid-b.vmid);
+  return `<div class="grp"><div class="lbl">${esc(n)}<i></i>${gs.filter(g=>g.status==='running').length}/${gs.length} running</div>${gs.length?`<div class="grid">${gs.map(guestCard).join('')}</div>`:'<div class="note">No guests on this node – idle and ready.</div>'}</div>`}).join('');
+ $('gcount').textContent=`${s.guests} total`;
+ const b=d.backups||{},bk=bkSummary(d),r=b.running;
+ $('bkmeta').textContent=b.target?'→ '+b.target:'';
+ $('backups').innerHTML=(r?`<div class="bkrun"><span class="spin"></span><div style="min-width:0"><b style="font-size:13px">${esc(r.name)}</b><div class="note">${esc(r.reason)} · ${dur(Date.now()/1000-r.start)}</div></div></div>`:'')
+  +`<div class="kv" style="margin-bottom:10px"><span>Protected</span><b style="color:${bk.ok===bk.total?'var(--ok)':'var(--warn)'}">${bk.ok}/${bk.total} guests</b><span>Queued</span><b>${(b.queue||[]).length}</b>
+   <span>Policy</span><b style="font-family:var(--sans);font-size:11.5px;font-weight:400;color:var(--tx2)">on change · ≤${b.max_age_days||30} days · keep ${b.keep||5}</b></div>`
+  +(b.queue||[]).slice(0,8).map(q=>{const g=d.guests.find(x=>x.key===q.key);return `<div class="qrow"><b>${esc(g?g.name:q.key)}</b><span>${esc(q.reason)}</span></div>`}).join('')
+  +(b.error?`<div class="iss crit">${esc(b.error)}</div>`:'');
+ $('insights').innerHTML=d.insights.map(i=>`<div class="ins ${i.sev} clickable" data-ins="${esc(i.text)}" tabindex="0" role="button" title="Open related section">${esc(i.text)}</div>`).join('');
+ const evIcon={fix:'⚙ ',resolve:'✓ ',discover:'◆ ',backup:'⟲ ',detect:''};
+ $('events').innerHTML=d.events.slice(0,30).map(e=>`<div class="ev ${e.kind==='fix'?'fix':e.kind==='backup'&&e.sev==='info'?'backup':e.sev} clickable" data-ev="${e.kind}" tabindex="0" role="button" title="Open related section"><b>${evIcon[e.kind]||''}${esc(e.title)}</b>${e.detail?`<p>${esc(e.detail)}</p>`:''}<span>${ago(e.t)}</span></div>`).join('');
+ $('evcount').textContent=d.events.length;
+ const lo={guest:0,node:1,other:2};
+ $('lan').innerHTML=d.lan.devices.slice().sort((a,b)=>lo[a.kind]-lo[b.kind]).map(x=>`<div class="${x.kind} clickable" data-lan="${esc(x.owner||x.name||'')}" data-ip="${esc(x.ip)}" tabindex="0" role="button" title="Find on Systems"><b>${esc(x.ip)}</b><span>${esc(x.owner||x.name||x.mac||'unknown')}</span><em>${x.kind}</em></div>`).join('');
+ $('lancount').textContent=d.lan.devices.length+' alive';
+}
+$('guests').addEventListener('click',e=>{if(e.target.closest('a,button,[data-bk]'))return;
+ const c=e.target.closest('.card[data-gkey]');if(!c)return;
+ const g=(last&&last.guests||[]).find(x=>x.key===c.dataset.gkey);if(g)renderGuestDive(g)});
+$('guests').onclick=async e=>{const b=e.target.closest('[data-bk]');if(!b)return;
+ if(!confirm(`Back up ${b.dataset.name} now to the Synology?`))return;b.disabled=true;b.textContent='Queued';
+ try{const r=await post(B+'/api/backup',{key:b.dataset.bk});toast(r.queued?`${b.dataset.name}: backup queued`:`${b.dataset.name}: already queued`)}catch(err){toast('Backup request failed: '+err.message,true)}};
+
+/* ---------- MEDIA view: VPN, profiles, services */
+const PROV={nordvpn:'NordVPN',mullvad:'Mullvad',protonvpn:'Proton VPN',surfshark:'Surfshark',expressvpn:'ExpressVPN','private internet access':'Private Internet Access',windscribe:'Windscribe',ivpn:'IVPN',airvpn:'AirVPN',cyberghost:'CyberGhost',ipvanish:'IPVanish',purevpn:'PureVPN',torguard:'TorGuard',vyprvpn:'VyprVPN',privado:'Privado',fastestvpn:'FastestVPN'};
+const pn=p=>PROV[p]||p||'–';
+const APPPORT={qbittorrent:8080,sonarr:8989,radarr:7878,prowlarr:9696,bazarr:6767,seerr:5055,portainer:9443};
+const APPNAME={qbittorrent:'qBittorrent',sonarr:'Sonarr',radarr:'Radarr',prowlarr:'Prowlarr',bazarr:'Bazarr',flaresolverr:'FlareSolverr',gluetun:'VPN (gluetun)',seerr:'Seerr',portainer:'Portainer'};
+function vpnState(m){const v=(m&&m.vpn)||{};const apps=(m&&m.containers||[]).filter(c=>c.via_vpn);
+ const bad=apps.filter(c=>c.state==='running'&&['offline','leak','other'].includes(c.egress));const leak=apps.some(c=>c.egress==='leak');
+ return {v,apps,bad,leak,ok:!!v.connected&&!bad.length}}
+function renderMedia(d){
+ const m=d.media||{};
+ if(!m.ok){$('vpn').innerHTML=`<div class="note">${m.error?'Media agent unreachable: '+esc(m.error):'Connecting to the media agent…'}</div>`;$('svcs').innerHTML='';$('profiles').innerHTML='';return}
+ const st=vpnState(m),v=st.v,ex=v.exit||{};
+ const cls=st.ok?'ok':v.connected?'warn':'crit';
+ $('vpnmeta').textContent=v.type?v.type.toUpperCase():'';
+ $('vpn').innerHTML=`<div class="vpnhero clickable" data-focus="fixallbtn" tabindex="0" role="button" title="Go to Fix all connections"><div class="shield ${cls}">${ic(st.ok?'lock':'unlock')}</div><div>
+   <div class="big" style="color:${st.ok?'var(--ok)':v.connected?'var(--warn)':'var(--crit)'}">${st.ok?'Protected':v.connected?'Apps not protected':'VPN down'}</div>
+   <div class="sub">${esc(pn(v.provider))}${v.countries?' · '+esc(v.countries):''}${v.cities?' · '+esc(v.cities):''}<br>${st.leak?'<b style="color:var(--crit)">An app is using your home IP!</b>':st.bad.length?esc(st.bad.map(c=>APPNAME[c.name]||c.name).join(', '))+' cannot reach the internet':`${st.apps.length} apps routed through the VPN · kill-switch active`}</div></div></div>
+  <div class="ipgrid"><span>VPN exit</span><b style="color:${v.connected?'var(--cyan)':'var(--tx3)'}">${esc(ex.ip||'–')}${ex.city?' · '+esc(ex.city)+', '+esc(ex.country):''}</b>
+   <span>Provider network</span><b>${esc(ex.org||'–')}</b><span>Home IP</span><b style="color:var(--tx2)">${esc(m.home_ip||'–')}</b>
+   <span>Tunnel</span><b>${v.tunnel_up?'up':'down'} · since ${v.started?ago(Date.parse(v.started)/1000).replace(' ago',''):'–'}</b></div>
+  <div class="btnrow"><button class="btn primary" id="fixallbtn">${ic('backup','width:16px;height:16px')}Fix all connections</button></div>`;
+  $('fixallbtn').onclick=async()=>{const b=$('fixallbtn');b.disabled=true;b.textContent='Fixing all connections… Gluetun first…';
+  try{await post(B+'/api/media/fix-all',{});toast('Fix all started — Gluetun first, then the media apps. Progress is shown below.')}catch(e){toast('Fix all failed to start: '+e.message,true)}finally{b.disabled=false;if(last)renderMedia(last)}};
+ // switch job
+ const j=m.job;const recent=j&&(['running','rolling back'].includes(j.state)||Date.now()/1000-j.started<600);
+ $('vpnjob').innerHTML=recent?`<div class="job ${j.state==='ok'?'ok':j.state==='failed'?'failed':''}"><b style="font-size:13px">${j.kind==='fix-all'?(j.state==='ok'?'✓ Fixed all connections':j.state==='failed'?'✗ Could not fix all connections':'Fixing all connections…'):j.state==='ok'?'✓ Switched to ':j.state==='failed'?'✗ Could not switch to ':'Switching to '}${j.kind==='fix-all'?'':esc(j.name)}</b>
+  <ul style="margin-top:6px">${j.steps.slice(-6).map(x=>`<li>${esc(x.msg)}</li>`).join('')}</ul></div>`:'';
+ const busy=j&&['running','rolling back'].includes(j.state);
+ const profs=m.profiles||[];$('profmeta').textContent=profs.length+' saved';
+ $('profiles').innerHTML=profs.map(p=>{const on=p.id===m.active;return `<div class="prof ${on?'on':''} clickable" data-pid="${esc(p.id)}" tabindex="0" role="button" title="Edit this profile"><div class="top"><b>${esc(p.name)}</b>${on?'<span class="pill2">Active</span>':''}</div>
+  <div class="meta2">${esc(pn(p.provider))} · ${esc((p.type||'openvpn')==='wireguard'?'WireGuard':'OpenVPN')}${p.countries?' · '+esc(p.countries):''}${p.cities?' · '+esc(p.cities):''}</div>
+  <div class="acts2">${on?'':`<button class="btn btn-sm primary" data-use="${esc(p.id)}" data-name="${esc(p.name)}" ${busy?'disabled':''}>Use this VPN</button>`}
+   <button class="btn btn-sm" data-edit="${esc(p.id)}">Edit</button>${on?'':`<button class="btn btn-sm danger" data-del="${esc(p.id)}" data-name="${esc(p.name)}">Delete</button>`}</div></div>`}).join('')
+  ||'<div class="note">No VPN profiles yet.</div>';
+ // services
+ const cs=(m.containers||[]).slice().sort((a,b)=>(a.is_vpn?0:a.via_vpn?1:2)-(b.is_vpn?0:b.via_vpn?1:2)||a.name.localeCompare(b.name));
+ const run=cs.filter(c=>c.state==='running').length;$('svcmeta').textContent=`${run}/${cs.length} running · ${m.host||''}`;
+ $('svcs').innerHTML=cs.map(c=>{const running=c.state==='running';const netBad=c.via_vpn&&['offline','leak','other'].includes(c.egress);
+  const net=c.is_vpn?`<span class="net ${v.connected?'vpn':'bad'}">${v.connected?'Tunnel up':'Tunnel down'}</span>`:c.via_vpn?(c.egress==='vpn'?'<span class="net vpn">via VPN ✓</span>':c.egress==='leak'?'<span class="net bad">HOME IP LEAK</span>':c.egress?'<span class="net bad">No internet</span>':'<span class="net vpn">via VPN</span>'):'<span class="net direct">Direct</span>';
+  const port=APPPORT[c.name];const url=port?`${port===9443?'https':'http'}://${m.host}:${port}/`:null;
+  return `<div class="svcc ${!running||netBad?'bad':''} clickable" data-cname="${esc(c.name)}" data-svcurl="${esc(url||'')}" tabindex="0" role="button" title="${url?'Open service':'No web UI'}"><div class="h"><span class="dot" style="--c:${running?(netBad?'var(--crit)':'var(--ok)'):'var(--crit)'}"></span><b>${esc(APPNAME[c.name]||c.name)}</b>${net}</div>
+   <div class="img">${esc(c.image)}</div>
+   <div class="row2"><span>${running?'Up '+(c.started?ago(Date.parse(c.started)/1000).replace(' ago',''):''):esc(c.state)}${c.health?' · '+esc(c.health):''}</span><span>${c.restarts?c.restarts+' restarts':''}</span></div>
+   <div class="acts3">${url?`<a class="btn btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Open</a>`:''}<button class="btn btn-sm" data-rs="${esc(c.name)}">Restart</button></div></div>`}).join('');
+}
+// ---- PIN + modal helpers
+let pinCache=null,pinT;function remember(p){pinCache=p;clearTimeout(pinT);pinT=setTimeout(()=>pinCache=null,120000)}
+function modal(html){$('sheet').innerHTML=html;$('modal').classList.add('on');const f=$('sheet').querySelector('input');if(f)setTimeout(()=>f.focus(),50)}
+function closeModal(){$('modal').classList.remove('on');$('sheet').innerHTML=''}
+$('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal()});
+function askPin(){return new Promise(res=>{
+ if(pinCache)return res(pinCache);
+ const first=!(last&&last.media&&last.media.pin_set);
+ modal(`<h3>${first?'Create a PIN for VPN changes':'Enter your PIN'}</h3><div class="hint">${first?'Choose 4–8 digits. Anyone on your network can view Watch Tower, but only someone with this PIN can switch the VPN or change logins.':'Needed to change VPN settings.'}</div>
+  <div class="fld"><label>PIN</label><input id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
+  ${first?'<div class="fld"><label>Repeat PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>':''}
+  <div class="err" id="pinerr"></div><div class="btnrow"><button class="btn primary" id="pinok">${first?'Create PIN':'Continue'}</button><button class="btn" id="pincancel">Cancel</button></div>`);
+ $('pincancel').onclick=()=>{closeModal();res(null)};
+ $('pinok').onclick=async()=>{const p1=$('pin1').value.trim();
+  if(first){if(!/^\d{4,8}$/.test(p1)){$('pinerr').textContent='Use 4–8 digits';return}if(p1!==$('pin2').value.trim()){$('pinerr').textContent='PINs do not match';return}
+   try{await post(B+'/api/pin/set',{pin:p1});if(last&&last.media)last.media.pin_set=true}catch(e){$('pinerr').textContent=e.message;return}}
+  closeModal();remember(p1);res(p1)}});}
+async function protectedPost(path,body,label){const pin=await askPin();if(!pin)return null;
+ try{const r=await post(B+path,{...body,pin});if(label)toast(label);return r}
+ catch(e){if(/PIN/i.test(e.message))pinCache=null;toast(e.message,true);return null}}
+function profileForm(p){const m=(last&&last.media)||{};const provs=m.providers||Object.keys(PROV);const t=(p&&p.type)||'openvpn';
+ modal(`<h3>${p?'Edit':'Add'} VPN profile</h3><div class="hint">Logins are stored only inside media-stack (readable by root only) and never shown again.${p?' Leave login fields empty to keep the saved ones.':''}
+  For NordVPN / Surfshark / Proton use the <b>service credentials</b> from your VPN account dashboard, not your website login.</div>
+  <div class="fld"><label>Profile name</label><input id="f-name" value="${esc(p?p.name:'')}" placeholder="e.g. Mullvad · Sweden"></div>
+  <div class="two"><div class="fld"><label>Provider</label><select id="f-prov">${provs.map(x=>`<option value="${esc(x)}" ${p&&p.provider===x?'selected':''}>${esc(pn(x))}</option>`).join('')}</select></div>
+   <div class="fld"><label>Protocol</label><div class="seg" id="f-type"><button data-t="openvpn" class="${t==='openvpn'?'on':''}">OpenVPN</button><button data-t="wireguard" class="${t==='wireguard'?'on':''}">WireGuard</button></div></div></div>
+  <div class="two"><div class="fld"><label>Country</label><input id="f-countries" value="${esc(p?p.countries||'':'')}" placeholder="Netherlands"></div>
+   <div class="fld"><label>City (optional)</label><input id="f-cities" value="${esc(p?p.cities||'':'')}" placeholder="Amsterdam"></div></div>
+  <div id="f-creds"></div><div class="err" id="f-err"></div>
+  <div class="btnrow"><button class="btn primary" id="f-save">Save profile</button>${p?'':'<button class="btn" id="f-saveuse">Save &amp; use now</button>'}<button class="btn" id="f-cancel">Cancel</button></div>`);
+ let type=t;const creds=()=>{$('f-creds').innerHTML=type==='wireguard'
+  ?`<div class="fld"><label>WireGuard private key</label><input id="f-wgkey" type="password" autocomplete="off" placeholder="${p&&p.has_credentials?'saved – leave empty to keep':''}"></div>
+    <div class="fld"><label>WireGuard address (if your provider needs it)</label><input id="f-wgaddr" placeholder="10.64.222.21/32"></div>`
+  :`<div class="two"><div class="fld"><label>Username</label><input id="f-user" autocomplete="off" placeholder="${p&&p.has_credentials?'saved':''}"></div>
+    <div class="fld"><label>Password</label><input id="f-pass" type="password" autocomplete="off" placeholder="${p&&p.has_credentials?'saved':''}"></div></div>`};creds();
+ $('f-type').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;type=b.dataset.t;[...$('f-type').children].forEach(x=>x.classList.toggle('on',x===b));creds()};
+ $('f-cancel').onclick=closeModal;
+ const save=async use=>{const v=id=>{const el=$(id);return el?el.value.trim():''};
+  const body={id:p&&p.id,name:v('f-name'),provider:$('f-prov').value,type,countries:v('f-countries'),cities:v('f-cities'),
+   user:v('f-user'),password:v('f-pass'),wg_private_key:v('f-wgkey'),wg_addresses:v('f-wgaddr')};
+  if(!body.name){$('f-err').textContent='Give the profile a name';return}
+  closeModal();const r=await protectedPost('/api/media/profile',body,`Saved ${body.name}`);
+  if(r&&use){await protectedPost('/api/media/switch',{id:r.profile.id},`Switching to ${body.name}…`)}};
+ $('f-save').onclick=()=>save(false);if($('f-saveuse'))$('f-saveuse').onclick=()=>save(true);}
+$('addprof').onclick=()=>profileForm(null);
+$('profiles').onclick=async e=>{const u=e.target.closest('[data-use]'),ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');const m=(last&&last.media)||{};
+ if(u){if(!confirm(`Switch the VPN to ${u.dataset.name}?\n\nThe media apps pause for about a minute while it connects. If it fails, Watch Tower switches back automatically.`))return;
+  await protectedPost('/api/media/switch',{id:u.dataset.use},`Switching to ${u.dataset.name}…`)}
+ if(ed)profileForm((m.profiles||[]).find(p=>p.id===ed.dataset.edit));
+ if(dl&&confirm(`Delete the VPN profile ${dl.dataset.name}?`))await protectedPost('/api/media/profile/delete',{id:dl.dataset.del},'Profile deleted')};
+$('svcs').onclick=async e=>{const b=e.target.closest('[data-rs]');if(b){if(!confirm(`Restart ${APPNAME[b.dataset.rs]||b.dataset.rs}?`))return;
+ b.disabled=true;b.textContent='Restarting…';try{await post(B+'/api/media/restart',{name:b.dataset.rs});toast('Restarted '+(APPNAME[b.dataset.rs]||b.dataset.rs))}catch(err){toast('Restart failed: '+err.message,true)}return}
+ if(e.target.closest('a'))return; // the Open link still opens the service directly
+ const c=e.target.closest('.svcc');if(!c||!c.dataset.cname)return;e.stopPropagation();renderSvcDive(c.dataset.cname)};
+
+/* ---------- main loop */
+let last=null,lastOk=Date.now(),lastTs=0,holding=false;
+addEventListener('pointerdown',()=>holding=true,true);addEventListener('pointerup',()=>setTimeout(()=>holding=false,250),true);addEventListener('pointercancel',()=>holding=false,true);
+
+/* ---------- SUMMARY view: what is up, down, fixed (manager agents 121-123) */
+function fmtSumTime(ts){if(!ts)return '';const d=new Date(ts*1000);return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' '+d.toLocaleDateString([],{day:'numeric',month:'short'})}
+function sumAgentFor(txt,agents){for(const [k,v] of Object.entries(agents||{}))if((v.down||[]).includes(txt))return k;return ''}
+function sumDownIcon(txt){if(/Home Assistant/i.test(txt))return 'ha';if(/OPNsense|LAN|Tailscale|network|DNS/i.test(txt))return 'wifi';if(/systemd|service/i.test(txt))return 'wrench';if(/Guest|stopped|container/i.test(txt))return 'server';return 'warn'}
+function sumMeter(label,pct,note){const p=Math.max(0,Math.min(100,pct||0));const c=p>=90?'var(--crit)':p>=70?'var(--warn)':'var(--ok)';return `<div class="meter"><div class="ml"><span>${esc(label)}</span><b style="color:${c}">${Math.round(p)}%${note?' &middot; '+esc(note):''}</b></div><div class="track"><div class="fill" style="width:${p}%;--mc:${c}"></div></div></div>`}
+/* ---------- SUMMARY view: grouped, collapsed by default, expandable deep dives ---------- */
+const AGENT_META={'service-manager':{name:'Service Manager',icon:'server',sub:'System health · LXC 121'},'network-manager':{name:'Network Manager',icon:'wifi',sub:'Network + VPN · LXC 122'},'service-watcher':{name:'Service Watcher',icon:'eye',sub:'Service checks · LXC 123'}};
+let openGroups=new Set(), openDive=null;
+const groupSig={};
+function isOpen(id){return openGroups.has(id)}
+function groupHead(id,count,sum){const c=$('gh-'+id+'-count'),s=$('gh-'+id+'-sum');if(c)c.textContent=count;if(s)s.textContent=sum||''}
+function agentFor(txt,agents){for(const [k,v] of Object.entries(agents||{}))if((v.up||[]).includes(txt)||(v.down||[]).includes(txt))return k;return ''}
+function relatedEvents(txt,d){const words=(txt||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=4&&!['home','assistant','guest','service','media','watch','tower','http','https','failed','check'].includes(w));
+ const seen=new Set();return (d.events||[]).filter(e=>{const t=(e.title||'').toLowerCase();return words.some(w=>t.includes(w))}).filter(e=>{if(seen.has(e.title))return false;seen.add(e.title);return true}).slice(0,4)}
+function diveEvsHTML(txt,d){const evs=relatedEvents(txt,d);if(!evs.length)return '';return `<div class="evs"><b>Related events</b>${evs.map(e=>`<div>${esc(e.title)} <i>· ${ago(e.t)}</i></div>`).join('')}</div>`}
+function downAdvice(t){
+ if(/Home Assistant down/i.test(t))return {note:'Home Assistant is not answering HTTP right now — check the haos-18.2 VM in Proxmox. Watch Tower cannot restart it.'};
+ if(/VPN|Gluetun/i.test(t))return {note:'This is what “Fix all connections” fixes: Gluetun restarts first, then the media apps, then internet is verified from qBittorrent.',act:'fixall'};
+ if(/Tailscale/i.test(t))return {note:'Known false positive: checks run from inside an LXC cannot reach the host over Tailscale. The VPN itself is fine if the VPN card says connected.'};
+ if(/OPNsense/i.test(t))return {note:'OPNsense does not answer pings from the manager LXCs. If the internet is actually working, this can be ignored — check it in Proxmox if not.'};
+ if(/stopped/i.test(t))return {note:'This guest is stopped in Proxmox. Watch Tower cannot start or restart guests — start it from the Proxmox web UI if it should be running.'};
+ if(/openipmi/i.test(t))return {note:'A failed systemd unit on the Proxmox node. It does not affect guests; clearing it needs SSH on the node.'};
+ if(/memory/i.test(t))return {note:'Home Assistant is using most of its memory. If automations still run, this is a watch item, not an outage.'};
+ return {}}
+function vpnCardHTML(d){
+ const m=d.media||{},v=(m&&m.vpn)||{},ex=v.exit||{};
+ const glu=(m.containers||[]).find(c=>c.name==='gluetun');
+ const routed=(m.containers||[]).filter(c=>c.via_vpn).length;
+ return m.ok?`<div class="vpncard clickable" data-nav="media" tabindex="0" role="button" title="Open Media — VPN"><span class="vpnpill ${v.connected?'ok':'bad'}">${ic(v.connected?'lock':'unlock','width:16px;height:16px')} ${v.connected?'Connected':'VPN down'}</span>
+   <div class="vpnbig">${esc(ex.city||'–')}${ex.country?', '+esc(ex.country):''}</div>
+   <div class="vpnsub">${esc(ex.ip||'–')} &middot; ${esc((PROV[v.provider]||v.provider||'VPN'))} &middot; ${routed} apps routed</div>
+   <div class="vpnbadges">${v.leak_free?'<span class="badge ok">'+ic('check','width:13px;height:13px')+' Leak-free</span>':'<span class="badge bad">Leak detected</span>'}${glu&&glu.health==='healthy'?'<span class="badge ok">'+ic('check','width:13px;height:13px')+' Gluetun healthy</span>':glu?'<span class="badge">Gluetun '+esc(glu.health||glu.state||'')+'</span>':''}<span class="badge">Home IP ${esc(m.home_ip||'–')}</span></div></div>`
+  :'<div style="color:var(--tx3);font-size:13px">Media agent unreachable.</div>'}
+function diveUpHTML(x,d){
+ const ag=agentFor(x,d.agents)||'Watch Tower';
+ return `<div class="dive"><h4>${esc(x)}</h4><div class="kv"><span>Status</span><b style="color:var(--ok)">Passing</b><span>Reported by</span><b>${esc(ag)}</b><span>Checked</span><b>Every poll (10 s)</b></div>${diveEvsHTML(x,d)}</div>`}
+function upBody(d){
+ const sp=d.summary_page||{};
+ const CATS=[['Media',/answering|Container/],['Network',/Gateway|Internet|LAN|Pi-hole|VPN|DNS|Tailscale/],['Home Assistant',/Home Assistant/],['System',/disk|load|Node|free/]];
+ const grouped=CATS.map(([name,re])=>({name,re,items:[]}));const otherG={name:'Other',items:[]};
+ (sp.up||[]).forEach(x=>{const g=grouped.find(g=>g.re.test(x));(g||otherG).items.push(x)});
+ if(otherG.items.length)grouped.push(otherG);
+ const v=(d.media&&d.media.vpn)||{};
+ let h='';
+ if(v.connected)h+=`<div class="gsub">VPN</div>`+vpnCardHTML(d);
+ h+=grouped.filter(g=>g.items.length).map(g=>`<div class="gsub">${esc(g.name)} · ${g.items.length}</div>`+g.items.map(x=>{
+   const i=(sp.up||[]).indexOf(x);
+   const dive=openDive&&openDive.g==='up'&&openDive.k===i?diveUpHTML(x,d):'';
+   return `<button class="gitem" data-dive="up:${i}"><span class="dot" style="--c:var(--ok)"></span><div class="grow"><b>${esc(x)}</b><span>Reported by ${esc(agentFor(x,d.agents)||'Watch Tower')} · tap for detail</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('')).join('');
+ return h||`<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">Nothing up?</b><span>No passing checks reported yet.</span></div>`}
+function diveDownHTML(t,d){
+ const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'Watch Tower';
+ const adv=downAdvice(t);
+ const tgt=sumDownTarget(t);
+ return `<div class="dive"><h4>${esc(t)}</h4><div class="kv"><span>Status</span><b style="color:var(--crit)">Down</b><span>Reported by</span><b>${esc(ag)}</b><span>Related section</span><b>${tgt==='ha'?'Home Assistant':'Fleet'}</b></div>
+ ${adv.note?`<div class="note">${esc(adv.note)}</div>`:''}
+ <div class="btnrow">${adv.act==='fixall'?`<button class="btn primary" data-act="fixall">Fix all connections</button>`:''}<button class="btn" data-nav="${tgt}">Open ${tgt==='ha'?'Home Assistant':'Fleet'} ↗</button><button class="btn" data-snooze="${esc(t)}">Snooze 24 h</button></div>
+ ${diveEvsHTML(t,d)}</div>`}
+function downBody(d){
+ const sp=d.summary_page||{};
+ let hz='';
+ if((sp.snoozed||[]).length)hz+=`<div class="gsub">Snoozed · ${(sp.snoozed||[]).length} hidden from the down count</div>`+(sp.snoozed||[]).map(s=>`<div class="gitem"><span class="dot" style="--c:var(--idle)"></span><div class="grow"><b>${esc(s.key)}</b><span>Snoozed until ${fmtSumTime(s.until)} · red means broken, not known-off</span></div><button class="btn btn-sm" data-unsnooze="${esc(s.key)}">Unsnooze</button></div>`).join('');
+ if(!(sp.down||[]).length)return hz||`<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">All clear</b><span>Nothing is down right now.</span></div>`;
+ const v=(d.media&&d.media.vpn)||{};
+ let h='';
+ if(!v.connected&&d.media&&d.media.ok)h+=`<div class="gsub">VPN</div>`+vpnCardHTML(d);
+ h+=(sp.down||[]).map((t,i)=>{
+   const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'Watch Tower';
+   const dive=openDive&&openDive.g==='down'&&openDive.k===i?diveDownHTML(t,d):'';
+   return `<button class="gitem" data-dive="down:${i}"><span class="dot" style="--c:var(--crit)"></span><div class="grow"><b>${esc(t)}</b><span>Reported by ${esc(ag)} · tap for detail</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('');
+ return h+hz}
+function fixGroups(d){const groups={},order=[];(d.summary_page.fixed||[]).forEach(x=>{const what=typeof x==='string'?x:(x.what||'');const how=x&&x.how?x.how:'';const k=what+'|'+how;if(!groups[k]){groups[k]={what,how,n:0,last:0};order.push(k)}groups[k].n++;if(x&&x.when)groups[k].last=Math.max(groups[k].last,x.when)});return order.map(k=>groups[k])}
+function fixBody(d){
+ const sp=d.summary_page||{};const gs=fixGroups(d);
+ const fixEv=(d.events||[]).filter(e=>e.sev==='fix').slice(0,5);
+ if(!gs.length&&!fixEv.length)return `<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">No fixes needed</b><span>${d.summary?d.summary.fixes_24h+' fixes in the last 24 hours · auto-fix is watching':''}</span></div>`;
+ let h=`<div class="gsub">${sp.fixed_count||gs.length} recorded · ${gs.length} unique · ${d.summary?d.summary.fixes_24h:0} in the last 24 h</div>`;
+ h+=gs.map((g,i)=>{const dive=openDive&&openDive.g==='fix'&&openDive.k===i?`<div class="dive"><h4>${esc(g.what)}</h4><div class="kv"><span>Times fixed</span><b>×${g.n}</b><span>Last</span><b>${g.last?fmtSumTime(g.last):'–'}</b><span>How</span><b>${esc(g.how||'–')}</b></div>${diveEvsHTML(g.what,d)}</div>`:'';
+  return `<button class="gitem" data-dive="fix:${i}"><span class="gfic">${ic('wrench')}</span><div class="grow"><b>${esc(g.what)}${g.n>1?` <span style="color:var(--tx3)">×${g.n}</span>`:''}</b><span>${g.last?fmtSumTime(g.last):''}${g.how?' · '+esc(g.how):''}</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('');
+ return h}
+function diveAgentHTML(k,v,d){
+ const checks=v.checks||{};const rows=[];
+ if(checks['disk_/'])rows.push(['Root disk',`${checks['disk_/'].avail_gb} GB free of ${checks['disk_/'].total_gb} GB (${checks['disk_/'].used_pct}% used)`]);
+ if(checks['disk_/media-storage'])rows.push(['Media storage',`${checks['disk_/media-storage'].avail_gb} GB free of ${checks['disk_/media-storage'].total_gb} GB`]);
+ if(checks.load)rows.push(['Load',`${checks.load.load1} / ${checks.load.cpus} cores`]);
+ if(checks.apt)rows.push(['Updates pending',`${checks.apt.pending} (+${checks.apt.autoremove} to clean up)`]);
+ if(checks.failed_systemd_units)rows.push(['Failed units',(checks.failed_systemd_units||[]).join(', ')||'none']);
+ if(checks.ha_memory_pct!=null)rows.push(['HA memory',checks.ha_memory_pct+'%']);
+ if(checks.ha_unavailable_entities!=null)rows.push(['HA unavailable entities',checks.ha_unavailable_entities]);
+ const meta=AGENT_META[k]||{name:k};
+ return `<div class="dive"><h4>${esc(meta.name)} — full checks</h4>
+  <div class="kv">${rows.map(([a,b])=>`<span>${esc(a)}</span><b>${esc(String(b))}</b>`).join('')}<span>Last report</span><b>${v.ts?ago(v.ts):'–'}</b></div>
+  ${(v.down||[]).length?`<div class="note" style="color:var(--crit)">Down: ${esc(v.down.join('; '))}</div>`:''}
+  <div class="btnrow"><button class="btn" data-nav="sys">Open Fleet ↗</button></div></div>`}
+function agentsBody(d){
+ const agents=d.agents||{};
+ let h='';
+ if(!Object.keys(agents).length)h+='<div style="color:var(--tx3);font-size:13px">Waiting for the manager agents (121/122/123)…</div>';
+ h+=Object.entries(agents).map(([k,v],i)=>{
+   const meta=AGENT_META[k]||{name:k,icon:'server',sub:''};const up=(v.up||[]).length,dn=(v.down||[]).length,tot=up+dn||1;
+   const dive=openDive&&openDive.g==='agents'&&openDive.k===i?diveAgentHTML(k,v,d):'';
+   return `<button class="gitem" data-dive="agents:${i}"><span class="gfic">${ic(meta.icon)}</span><div class="grow"><b>${esc(meta.name)}</b><span>${meta.sub}${v.ts?' · seen '+ago(v.ts):''} · ${up} up, ${dn} down</span></div><span class="agbar-mini"><i class="up" style="width:${(up/tot*100).toFixed(0)}%"></i><i class="dn" style="width:${(dn/tot*100).toFixed(0)}%"></i></span><span class="go">${ic('right')}</span></button>${dive}`}).join('');
+ const on=(d.nodes||[]).filter(n=>n.online).length;
+ h+=`<div class="gsub">Nodes · ${on}/${(d.nodes||[]).length} online</div><button class="gitem" data-nav="sys"><span class="dot" style="--c:${on===(d.nodes||[]).length?'var(--ok)':'var(--crit)'}"></span><div class="grow"><b>${(d.nodes||[]).map(n=>esc(n.name)+' · load '+(n.load||[])[0]).join(' — ')||'No nodes'}</b><span>Open Fleet for CPU, memory and disk</span></div><span class="go">${ic('right')}</span></button>`;
+ const ha=d.ha||{};
+ h+=`<div class="gsub">Home Assistant</div><button class="gitem" data-nav="ha"><span class="dot" style="--c:${ha.online?'var(--ok)':'var(--crit)'}"></span><div class="grow"><b>Home Assistant ${ha.online?'online':'offline'}</b><span>${esc(ha.version||'')} · ${ha.entities||0} entities · ${(ha.unavailable||[]).length} unavailable</span></div><span class="go">${ic('right')}</span></button>`;
+ return h}
+function renderSummary(d){
+ const sp=d.summary_page||{up_count:0,down_count:0,fixed_count:0,up:[],down:[],fixed:[]};
+ const total=sp.up_count+sp.down_count, hpct=total?Math.round(sp.up_count/total*100):100;
+ const notAdded=(d.discovered||[]).filter(x=>!x.added).length;
+ const newN=(d.discovered||[]).filter(x=>!x.added&&x.first_seen&&Date.now()/1000-x.first_seen<86400).length;
+ const agents=d.agents||{};
+ const agDown=Object.values(agents).reduce((a,v)=>a+(v.down||[]).length,0);
+ const agUp=Object.values(agents).reduce((a,v)=>a+(v.up||[]).length,0);
+ $('summeta').textContent=d.summary?`${d.summary.running}/${d.summary.guests} guests running · ${hpct}% healthy · ${notAdded} discovered to add`:'';
+ {const h=(d.health_hist||[]).filter(x=>x&&x[1]!=null);const el=$('spark');if(el){if(h.length<2){el.innerHTML='<span style=\"color:var(--tx3);font-size:12.5px\">Collecting health samples — the line fills in over the next hour.</span>';$('sparkmeta').textContent='';}else{const w=560,hh=44,vs=h.map(x=>x[1]),mn=Math.min(...vs),mx=Math.max(...vs),rg=Math.max(1,mx-mn);const pts=h.map((x,i)=>((i/(h.length-1))*w).toFixed(1)+','+(hh-4-((x[1]-mn)/rg)*(hh-8)).toFixed(1)).join(' ');el.innerHTML=`<svg viewBox=\"0 0 ${w} ${hh}\" style=\"width:100%;height:${hh}px;display:block\" role=\"img\" aria-label=\"Health trend\"><polyline points=\"${pts}\" fill=\"none\" stroke=\"var(--ok)\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>`;$('sparkmeta').textContent=`${mn}% – ${mx}% · ${h.length} samples`;}}}
+ groupHead('up',sp.up_count,`${d.summary?d.summary.running+'/'+d.summary.guests+' guests running · ':''}${hpct}% healthy`);
+ groupHead('down',sp.down_count,(sp.down||[]).length?(sp.down[0]||'').slice(0,90):'All clear — nothing is down');
+ groupHead('fix',sp.fixed_count,`${d.summary?d.summary.fixes_24h+' in the last 24 h · ':''}auto-fix is watching`);
+ groupHead('disc',notAdded,notAdded?`${newN} new in the last 24 h · tap to review`:'All caught up — nothing waiting');
+ groupHead('agents',Object.keys(agents).length,`${agUp} up · ${agDown} down across agents`);
+ // expanded bodies rebuild only when their (stable) data changes, so an open
+ // deep dive is not disturbed by the 3 s poll; the Discovery body is static
+ // HTML filled by renderDiscovery, so it is only opened/closed here.
+ const sigs={
+  up:JSON.stringify((sp.up||[]).map(x=>x.replace(/load [\d.]+/,'load ~')))+'|'+JSON.stringify((d.media||{}).vpn||{}),
+  down:JSON.stringify(sp.down||[])+'|'+JSON.stringify(sp.snoozed||[])+'|'+JSON.stringify((d.media||{}).vpn||{}),
+  fix:JSON.stringify(sp.fixed||[]),
+  agents:JSON.stringify([agents,(d.ha||{}).online,(d.ha||{}).entities,(d.ha||{}).unavailable&&(d.ha||{}).unavailable.length,(d.nodes||[]).map(n=>n.online)])};
+ const builders={up:upBody,down:downBody,fix:fixBody,agents:agentsBody};
+ for(const id of Object.keys(builders)){
+   const el=$('grp-'+id),body=$('gbody-'+id),open=isOpen(id);
+   el.classList.toggle('open',open);
+   const head=el.querySelector('.ghead');if(head)head.setAttribute('aria-expanded',open?'true':'false');
+   if(!open)continue;
+   const sig=sigs[id]+'|dive:'+(openDive&&openDive.g===id?openDive.k:'-');
+   if(groupSig[id]!==sig){groupSig[id]=sig;body.innerHTML=builders[id](d)}
+ }
+ const discEl=$('grp-disc');discEl.classList.toggle('open',isOpen('disc'));
+ const dh=discEl.querySelector('.ghead');if(dh)dh.setAttribute('aria-expanded',isOpen('disc')?'true':'false');
+ // Fix-all job progress (also on this tab)
+ const j=(d.media||{}).job, recent=j&&(['running','rolling back'].includes(j.state)||Date.now()/1000-j.started<600);
+ $('sumjob').innerHTML=recent?`<div class="panel"><div class="ph">Fix job<i></i></div><b style="font-size:13px">${j.kind==='fix-all'?(j.state==='ok'?'✓ Fixed all connections':j.state==='failed'?'✗ Could not fix all connections':'Fixing all connections…'):''}</b><ul style="margin-top:6px;list-style:none;display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--tx2)">${j.steps.slice(-6).map(x=>`<li>${esc(x.msg)}</li>`).join('')}</ul></div>`:'';
+}
+function syncExpandBtn(){const ids=['up','down','fix','disc','agents'];const all=ids.every(id=>openGroups.has(id));$('expandAll').textContent=all?'Collapse all':'Expand all';$('expandAll').setAttribute('aria-expanded',all?'true':'false')}
+$('expandAll').onclick=()=>{const ids=['up','down','fix','disc','agents'];const all=ids.every(id=>openGroups.has(id));openGroups=new Set(all?[]:ids);syncExpandBtn();if(last){groupSig.up=groupSig.down=groupSig.fix=groupSig.agents=null;renderSummary(last)}};
+async function fixAllNow(){try{await post(B+'/api/media/fix-all',{});toast('Fix all started — Gluetun first, then the media apps.')}catch(e){toast('Fix all failed to start: '+e.message,true)}}
+$('sumfixall').onclick=async()=>{const fb=$('sumfixall');fb.disabled=true;fb.textContent='Fixing all connections… Gluetun first…';await fixAllNow();fb.disabled=false;fb.innerHTML='<svg class="i"><use href="#i-backup"/></svg>Fix all connections';if(last)renderSummary(last)};
+/* Quick actions (v20261125.11): Fix all / Scan now / Check everything — all existing handlers, no new risky actions. */
+const qaFix=$('qa-fix');if(qaFix)qaFix.onclick=async()=>{qaFix.disabled=true;await fixAllNow();qaFix.disabled=false};
+const qaScan=$('qa-scan');if(qaScan)qaScan.onclick=async()=>{qaScan.disabled=true;qaScan.textContent='Scanning…';try{await post(B+'/api/discovery/rescan',{});toast('Scan started — new services appear in about a minute.')}catch(err){toast('Scan failed to start: '+err.message,true)}finally{qaScan.disabled=false;qaScan.textContent='Scan now'}};
+const qaCheck=$('qa-check');if(qaCheck)qaCheck.onclick=async()=>{qaCheck.disabled=true;qaCheck.textContent='Checking…';try{await post(B+'/api/discovery/rescan',{});await poll();toast('Checked everything — fresh state loaded.')}catch(err){toast('Check failed: '+err.message,true)}finally{qaCheck.disabled=false;qaCheck.textContent='Check everything'}};
+$('groups').addEventListener('click',async e=>{
+ const sn=e.target.closest('[data-snooze]');if(sn){sn.disabled=true;try{await post(B+'/api/snooze',{key:sn.dataset.snooze,hours:24});toast('Snoozed 24 h — hidden from the down list');if(last){groupSig.down=null;renderSummary(last)}}catch(err){toast('Snooze failed: '+err.message,true)}return}
+ const un=e.target.closest('[data-unsnooze]');if(un){un.disabled=true;try{await post(B+'/api/snooze/clear',{key:un.dataset.unsnooze});toast('Unsnoozed — back on the down list');if(last){groupSig.down=null;renderSummary(last)}}catch(err){toast('Unsnooze failed: '+err.message,true)}return}
+ const act=e.target.closest('[data-act]');if(act&&act.dataset.act==='fixall'){fixAllNow();return}
+ const dv=e.target.closest('[data-dive]');if(dv){const [g,k]=dv.dataset.dive.split(':');const ki=+k;
+  openDive=(openDive&&openDive.g===g&&openDive.k===ki)?null:{g,k:ki};
+  if(last){groupSig[g]=null;renderSummary(last)}return}
+ const h=e.target.closest('[data-grp]');if(h){const id=h.dataset.grp;
+  if(openGroups.has(id))openGroups.delete(id);else openGroups.add(id);
+  syncExpandBtn();if(last)renderSummary(last);return}
+});
+function openGroupAndGo(g){const id={up:'up',down:'down',fix:'fix'}[g];if(id){openGroups.add(id);syncExpandBtn()}show('summary');if(last)renderSummary(last)}
+
+
+/* ---------- Fleet / Media: collapsible groups (same pattern as Overview) ---------- */
+let grpState={};try{grpState=JSON.parse(localStorage.getItem('gx6.grp')||'{}')}catch(e){}
+document.querySelectorAll('.panel.collapsible').forEach(p=>{if(p.dataset.grp)p.classList.toggle('collapsed',!!grpState[p.dataset.grp])});
+document.addEventListener('click',e=>{const ph=e.target.closest('.panel.collapsible>.ph');if(!ph)return;
+ const p=ph.parentElement;const id=p.dataset.grp;p.classList.toggle('collapsed');
+ if(id){grpState[id]=p.classList.contains('collapsed');try{localStorage.setItem('gx6.grp',JSON.stringify(grpState))}catch(_){}}});
+
+/* ---------- Deep dives: Fleet guest + Media service + discovered service ---------- */
+function renderGuestDive(g){
+ const el=$('guestdive');if(!el)return;
+ const b=g.backup||{};const svc=(g.services||[]).map(s=>`<a class="svc" href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}${s.added?' ★':''}</a>`).join('');
+ const evs=relatedEvents(g.name,last||{}).slice(0,4);
+ el.innerHTML=`<div class="dive"><h4>${esc(g.name)} · ${g.type==='qemu'?'VM':'CT'} ${g.vmid}</h4>
+  <div class="kv"><span>Status</span><b>${esc(g.status)}${g.health!=null?' · health '+g.health:''}</b>
+  <span>IP</span><b>${esc(g.primary_ip||'–')}</b><span>Uptime</span><b>${dur(g.uptime)}</b>
+  <span>CPU</span><b>${pct(g.cpu_pct)}</b><span>Memory</span><b>${bytes(g.mem)} of ${bytes(g.maxmem)}</b>
+  <span>Disk</span><b>${g.maxdisk?bytes(g.disk)+' of '+bytes(g.maxdisk):'–'}</b>
+  <span>Backup</span><b>${b.last?ago(b.last)+' · '+esc(b.where||''):b.state==='running'?'running now':'no backup yet'}</b></div>
+  ${svc?`<div class="note">Services: ${svc}</div>`:''}
+  ${(g.issues||[]).length?`<div class="note" style="color:var(--crit)">${esc(g.issues.map(i=>i.msg).join('; '))}</div>`:''}
+  ${evs.length?`<div class="evs"><b>Related events</b>${evs.map(x=>`<div>${esc(x.title)} <i>· ${ago(x.t)}</i></div>`).join('')}</div>`:''}
+  <div class="btnrow"><button class="btn" id="gd-close">Close</button>${g.url?`<a class="btn primary" href="${esc(g.url)}" target="_blank" rel="noopener">Open service ↗</a>`:''}${g.mode!=='ignore'?`<button class="btn" id="gd-bk">Back up now</button>`:''}</div></div>`;
+ el.scrollIntoView({behavior:'smooth',block:'center'});
+ $('gd-close').onclick=()=>{el.innerHTML=''};
+ const bk=$('gd-bk');if(bk)bk.onclick=async()=>{if(!confirm(`Back up ${g.name} now to the Synology?`))return;bk.disabled=true;bk.textContent='Queued';
+  try{const r=await post(B+'/api/backup',{key:g.key});toast(r.queued?`${g.name}: backup queued`:`${g.name}: already queued`)}catch(err){toast('Backup request failed: '+err.message,true)}finally{bk.disabled=false;bk.textContent='Back up now'}};
+}
+function renderSvcDive(name){
+ const m=(last&&last.media)||{};const c=(m.containers||[]).find(x=>x.name===name);const el=$('svcdive');if(!c||!el)return;
+ const port=APPPORT[name];const url=port?`${port===9443?'https':'http'}://${m.host}:${port}/`:null;
+ const evs=relatedEvents(name,last||{}).slice(0,4);
+ el.innerHTML=`<div class="dive"><h4>${esc(APPNAME[name]||name)}</h4>
+  <div class="kv"><span>State</span><b>${esc(c.state)}${c.health?' · '+esc(c.health):''}</b>
+  <span>Image</span><b>${esc(c.image||'–')}</b><span>Started</span><b>${c.started?ago(Date.parse(c.started)/1000):'–'}</b>
+  <span>Restarts</span><b>${c.restarts||0}</b><span>Network</span><b>${c.is_vpn?'VPN tunnel':c.via_vpn?(c.egress==='vpn'?'via VPN ✓':c.egress==='leak'?'HOME IP LEAK':'No internet'):'Direct'}</b></div>
+  ${evs.length?`<div class="evs"><b>Related events</b>${evs.map(x=>`<div>${esc(x.title)} <i>· ${ago(x.t)}</i></div>`).join('')}</div>`:''}
+  <div class="btnrow"><button class="btn" id="sd-close">Close</button>${url?`<a class="btn primary" href="${esc(url)}" target="_blank" rel="noopener">Open ↗</a>`:''}<button class="btn" id="sd-rs">Restart</button></div></div>`;
+ el.scrollIntoView({behavior:'smooth',block:'center'});
+ $('sd-close').onclick=()=>{el.innerHTML=''};
+ $('sd-rs').onclick=async()=>{if(!confirm(`Restart ${APPNAME[name]||name}?`))return;
+  try{await post(B+'/api/media/restart',{name});toast('Restarted '+(APPNAME[name]||name))}catch(err){toast('Restart failed: '+err.message,true)}};
+}
+async function addSvc(key,want){
+ try{await post(B+'/api/discovery/add',{key,added:want});
+  toast(want?'Added — now tracked on the dashboard':'Removed from tracked services');
+  if(last){const it=(last.discovered||[]).find(x=>(x.key||(x.guest_key+'|'+x.port))===key);if(it)it.added=want;renderDiscovery(last)}}
+ catch(err){toast('Could not save: '+err.message,true)}}
+function renderDiscDive(key){
+ const s=(last&&last.discovered||[]).find(x=>(x.key||(x.guest_key+'|'+x.port))===key);const el=$('discdive');if(!s||!el)return;
+ el.innerHTML=`<div class="dive"><h4>${esc(s.name)} · :${s.port}</h4>
+  <div class="kv"><span>Guest</span><b>${esc(s.guest||'–')}</b><span>URL</span><b>${esc(s.url||'–')}</b><span>First seen</span><b>${s.first_seen?fmtSumTime(s.first_seen):'–'}</b><span>Last seen</span><b>${s.last_seen?ago(s.last_seen):'–'}</b><span>Status</span><b>${s.added?'Added ✓':'Not added yet'}</b></div>
+  <div class="btnrow"><button class="btn" id="dd-close">Close</button><a class="btn" href="${esc(s.url)}" target="_blank" rel="noopener">Open ↗</a>${s.added?'':`<button class="btn primary" id="dd-add">+ Add</button>`}</div></div>`;
+ el.scrollIntoView({behavior:'smooth',block:'center'});
+ $('dd-close').onclick=()=>{el.innerHTML=''};
+ const ad=$('dd-add');if(ad)ad.onclick=async()=>{ad.disabled=true;await addSvc(key,true);el.innerHTML=''};
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-discdive]');if(b)renderDiscDive(b.dataset.discdive)});
+/* ---------- INSIGHTS: recent events + deduped fixes, live state only ---------- */
+function renderInsights(d){
+ const evs=(d.events||[]).slice();
+ const s=d.summary||{}, sp=d.summary_page||{};
+ const vpnDrops=evs.filter(e=>/vpn/i.test(e.title||'')&&(e.sev==='crit'||e.sev==='warn')).length;
+ const fixes24=s.fixes_24h||0, health=s.health!=null?s.health+'%':'–';
+ $('insmeta').textContent=`${evs.length} recent events · health ${health}`;
+ $('insstats').innerHTML=[['Fixes · 24 h',fixes24,'auto-fix runs'],['VPN drops',vpnDrops,'in the recent events'],['Down now',sp.down_count||0,'from the Overview'],['Health',health,'fleet health']]
+  .map(([n,v,sub])=>`<div class="catchip"><b>${v}</b><span>${n}</span><small style="display:block;margin-top:4px;font-size:12px;color:var(--tx3)">${sub}</small></div>`).join('');
+ const evIcon={fix:'⚙ ',resolve:'✓ ',discover:'◆ ',backup:'⟲ ',detect:''};
+ $('instlmeta').textContent=evs.length?evs.length+' events':'';
+ $('instimeline').innerHTML=evs.length?evs.slice(0,30).map(e=>`<div class="ev ${e.kind==='fix'?'fix':e.kind==='backup'&&e.sev==='info'?'backup':e.sev} clickable" data-ev="${e.kind}" tabindex="0" role="button" title="Open related section"><b>${evIcon[e.kind]||''}${esc(e.title)}</b>${e.detail?`<p>${esc(e.detail)}</p>`:''}<span>${ago(e.t)}</span></div>`).join('')
+  :`<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">Nothing yet</b><span>Events will appear here as they happen.</span></div>`;
+ // fixes: the live list repeats the same fix many times — group identical what+how, show xN
+ const groups={};const order=[];
+ (sp.fixed||[]).forEach(x=>{const what=typeof x==='string'?x:(x.what||'');const how=x&&x.how?x.how:'';
+  const k=what+'|'+how;if(!groups[k]){groups[k]={what,how,n:0,last:0};order.push(k)}
+  groups[k].n++;if(x&&x.when)groups[k].last=Math.max(groups[k].last,x.when)});
+ $('insfixes').innerHTML=order.length?order.map(k=>{const g=groups[k];
+   return `<div class="fixrow"><span class="fic">${ic('wrench')}</span><div><b>${esc(g.what)}${g.n>1?` <span style="color:var(--tx3)">×${g.n}</span>`:''}</b><span>${g.last?fmtSumTime(g.last):''}${g.how?' &middot; '+esc(g.how):''}</span></div></div>`}).join('')
+  :`<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">No fixes recorded</b><span>${fixes24?fixes24+' fixes in the last 24 hours':''}</span></div>`;
+}
+
+/* ---------- DISCOVERY (inside Summary): every service auto-discovery found, add the ones to track ---------- */
+let discQ='',discF='notadded';
+function renderDiscovery(d){
+  const all=(d.discovered||[]).slice().sort((a,b)=>(a.guest||'').localeCompare(b.guest||'')||a.port-b.port);
+  const list=all.filter(s=>!s.added); // Discovery shows NOT-ADDED only; added services live on Systems (★)
+  const now=Date.now()/1000;
+  const newN=list.filter(s=>s.first_seen&&now-s.first_seen<86400).length;
+  const guestN=new Set(list.map(s=>s.guest_key)).size;
+  const lastScan=all.length?Math.max(...all.map(s=>s.last_seen||s.first_seen||0)):0;
+  const rescanSecs=(d.discovery&&d.discovery.rescan_secs)||600;
+  const nextIn=lastScan?Math.max(0,rescanSecs-(now-lastScan)):0;
+  $('discmeta').textContent=list.length?('last scan '+ago(lastScan)+' · next in ~'+Math.max(1,Math.round(nextIn/60))+' min · scans every '+Math.round(rescanSecs/60)+' min'):'waiting for the first scan…';
+  $('discstats').innerHTML=[
+    ['Not added',list.length,'services waiting to be added'],
+    ['New',newN,'first seen in the last 24 h'],['Guests',guestN,'with services to add']
+  ].map(([n,v,s])=>`<div class="catchip"><b>${v}</b><span>${n}</span><small style="display:block;margin-top:4px;font-size:12px;color:var(--tx3)">${s}</small></div>`).join('');
+  const gmap={};(d.guests||[]).forEach(g=>gmap[g.key]={name:g.name,vmid:g.vmid,type:g.type,status:g.status,ip:g.primary_ip});
+  const q=discQ.trim().toLowerCase();
+  const kept=list.filter(s=>{
+    if(discF==='new'&&!(s.first_seen&&now-s.first_seen<86400))return false;
+    // 'all'/'added' no longer exist in the UI; base list is already not-added only
+    if(q){const g=gmap[s.guest_key]||{};const hay=`${s.name} ${s.port} ${s.guest} ${g.ip||''} ${s.url}`.toLowerCase();if(!hay.includes(q))return false}
+    return true});
+  const groups=[];kept.forEach(s=>{let gr=groups.find(x=>x.key===s.guest_key);if(!gr){gr={key:s.guest_key,items:[]};groups.push(gr)}gr.items.push(s)});
+  $('disclist').innerHTML=groups.length?groups.map(gr=>{
+    const g=gmap[gr.key]||{name:gr.items[0].guest,vmid:'',type:'lxc',status:'running',ip:''};
+    const ip=g.ip||(gr.items[0].url||'').replace(/^https?:\/\/([^:/]+).*/,'$1');
+    return `<div class="panel discguest"><div class="ph">${esc(g.name)}<i></i><em>${g.type==='qemu'?'VM':'CT'} ${g.vmid} · ${esc(ip)} · ${esc(g.status||'')}</em></div>
+    <div class="discgrid">${gr.items.map(s=>{
+      const isNew=s.first_seen&&now-s.first_seen<86400;
+      const seen=s.first_seen?new Date(s.first_seen*1000).toLocaleDateString([],{day:'numeric',month:'short'})+' '+new Date(s.first_seen*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'';
+      return `<div class="discsvc clickable" data-svcurl="${esc(s.url)}" tabindex="0" role="button" title="Open ${esc(s.name)}"><div class="h"><span class="dot" style="--c:var(--ok)"></span><b>${esc(s.name)}</b><span class="tag">${esc(s.scheme||'http')} :${s.port}</span>${isNew?'<span class="badge new">NEW</span>':''}</div>
+      <div class="sub">${esc(s.url)}</div>
+      <div class="row2"><span>First seen ${esc(seen)}</span><span style="display:flex;gap:6px"><button class="btn btn-sm" data-discdive="${esc(s.key||(s.guest_key+'|'+s.port))}">Details</button><button class="btn btn-sm addbtn ${s.added?'on':''}" data-add="${esc(s.key||(s.guest_key+'|'+s.port))}" data-added="${s.added?1:0}">${s.added?'✓ Added':'+ Add'}</button></span></div></div>`}).join('')}</div></div>`}).join('')
+   :`<div class="panel"><div class="emptycalm"><span class="bigic">${ic('globe')}</span><b style="color:var(--tx)">${all.length?'All caught up':'Nothing discovered yet'}</b><span>${all.length?'Every discovered service is already added — added services are marked ★ on the Systems tab.':'No services discovered yet — hit Scan now.'}</span></div></div>`;
+}
+$('disclist').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-add]');if(!b)return;e.stopPropagation();
+  const want=b.dataset.added!=='1';b.disabled=true;
+  try{await addSvc(b.dataset.add,want)}finally{b.disabled=false}});
+$('discq').addEventListener('input',e=>{discQ=e.target.value;if(last)renderDiscovery(last)});
+$('discfilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;discF=b.dataset.f;
+  [...$('discfilter').children].forEach(x=>x.classList.toggle('on',x===b));if(last)renderDiscovery(last)});
+$('discscan').addEventListener('click',async()=>{const b=$('discscan');b.disabled=true;b.textContent='Scanning…';
+  try{await post(B+'/api/discovery/rescan',{});toast('Scan started — new services appear in about a minute.')}
+  catch(err){toast('Scan failed to start: '+err.message,true)}
+  finally{b.disabled=false;b.textContent='Scan now'}});
+function render(d){
+ renderHeader(d);
+ if(view==='summary'){renderSummary(d);renderDiscovery(d);}
+ else if(view==='home'){renderCam(d.ha);renderTiles(d.ha);renderPrinter(d.ha);renderStrip(d)}
+ else if(view==='sys'){const sc=$('gscroll').scrollTop;renderSys(d);$('gscroll').scrollTop=sc}
+ else if(view==='media'&&!$('modal').classList.contains('on'))renderMedia(d);
+ else if(view==='insights')renderInsights(d);
+}
+async function poll(){try{const r=await fetch(B+'/api/state',{cache:'no-store'});const d=await r.json();lastOk=Date.now();
+ if(d.booting)return;$('boot').classList.add('gone');const fresh=d.ts!==lastTs;last=d;lastTs=d.ts;if(holding||!fresh)return;render(d);if(window.__eyeMood)window.__eyeMood(d)}catch(e){}}
+setInterval(poll,3000);poll();
+setInterval(()=>{const n=new Date();$('time').textContent=n.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit',hour12:false});
+ $('date').innerHTML=`<span class="pulse ${Date.now()-lastOk>20000?'stale':''}"></span>${n.toLocaleDateString([], {weekday:'short',day:'numeric',month:'short'})}`},1000);
+let startV=location.hash.slice(1);if(!startV){try{startV=localStorage.getItem('gx6.view')||'summary'}catch(e){startV='summary'}}
+if(KIOSK&&!location.hash)startV=Q.get('view')||'summary';
+show(startV);
+
+/* ---------- First-run setup guide (v1.0.0) ---------- */
+const WIZ_AGENTS=[
+ {id:'service-manager',desc:'System health — node load, memory, disk, pending updates and failed services.'},
+ {id:'network-manager',desc:'Network + VPN — gateway, DNS, internet, LAN sweep and VPN healing.'},
+ {id:'service-watcher',desc:'Service checks — HTTP checks for every discovered service and container state.'}];
+let wizStatus=null;
+async function wizLoad(){try{const r=await fetch(B+'/api/setup',{cache:'no-store'});wizStatus=await r.json()}catch(e){wizStatus=null}return wizStatus}
+function wizShow(n){document.querySelectorAll('#wizsheet .wizstep').forEach(el=>{el.hidden=+el.dataset.step!==n});
+ document.querySelectorAll('#wizsteps span').forEach(el=>el.classList.toggle('on',+el.dataset.ws===n));
+ if(n===4)wizSummary()}
+function wizFill(){
+ const s=wizStatus||{};const ig=s.integrations||{};
+ $('wz-url').textContent=location.origin+(B||'')+'/';
+ $('wz-pin-state').textContent=s.pin_set?'PIN is set — VPN changes are protected.':'No PIN yet — set one so only you can change VPN profiles or restart containers.';
+ $('wz-pin-form').style.display=s.pin_set?'none':'';
+ $('wz-ha-url').value=(ig.homeassistant&&ig.homeassistant.url)||'';
+ $('wz-pve-host').value=(ig.proxmox&&ig.proxmox.host)||'';
+ $('wz-media-url').value=(ig.media&&ig.media.url)||'';
+ const setSt=(id,ok)=>{const el=$(id);el.textContent=ok?'Connected':'Not connected yet';el.className='st'+(ok?' ok':'')};
+ setSt('wz-ha-st',ig.homeassistant&&ig.homeassistant.configured);
+ setSt('wz-pve-st',ig.proxmox&&ig.proxmox.configured);
+ setSt('wz-media-st',ig.media&&ig.media.configured);
+ $('wz-agents').innerHTML=WIZ_AGENTS.map(a=>{const ag=(s.agents||{})[a.id]||{};
+  return '<label class="wizagent"><input type="checkbox" data-agent="'+a.id+'"'+(ag.installed?' disabled checked':' checked')+'><span><b>'+a.id+(ag.installed?' — installed ✓':'')+'</b><span>'+a.desc+'</span></span></label>'}).join('');
+ $('wz-agent-results').innerHTML='';
+}
+async function wizSummary(){
+ const s=await wizLoad();if(!s)return;const ig=s.integrations||{};const miss=s.still_needs_token||[];
+ const rows=[];
+ rows.push('<b>Watch Tower URL</b><br>'+esc(location.origin+(B||'')+'/'));
+ rows.push('<b>PIN</b> — '+(s.pin_set?'set ✓':'not set (set one in step 1 of this guide)'));
+ rows.push('<b>Home Assistant</b> — '+(ig.homeassistant&&ig.homeassistant.configured?'connected ✓':'not connected'));
+ rows.push('<b>Proxmox</b> — '+(ig.proxmox&&ig.proxmox.configured?'connected ✓':'not connected'));
+ rows.push('<b>Media / VPN</b> — '+(ig.media&&ig.media.configured?'connected ✓':'not connected'));
+ const ags=Object.keys(s.agents||{}).filter(k=>s.agents[k].installed);
+ rows.push('<b>Manager agents installed</b> — '+(ags.length?ags.join(', '):'none yet'));
+ if(miss.length)rows.push('<b>Still needs a token:</b> '+miss.join(', ')+' — reopen this guide from Insights any time.');
+ $('wz-summary').innerHTML=rows.map(r=>'<p class="wztxt">'+r+'</p>').join('');
+}
+async function openWizard(){const s=await wizLoad();if(!s){toast('Setup status unavailable — is the backend running?',true);return}
+ wizFill();$('wizmodal').classList.add('on');wizShow(1)}
+function closeWizard(){$('wizmodal').classList.remove('on')}
+async function wizTest(kind){
+ const map={homeassistant:{url:$('wz-ha-url').value,token:$('wz-ha-token').value},
+  proxmox:{url:$('wz-pve-host').value,token:$('wz-pve-secret').value,token_id:$('wz-pve-id').value},
+  media:{url:$('wz-media-url').value,token:$('wz-media-token').value}};
+ const el={homeassistant:'wz-ha-test',proxmox:'wz-pve-test',media:'wz-media-test'}[kind];
+ const t=$(el);t.textContent='Testing…';t.style.color='';
+ try{const r=await fetch(B+'/api/setup/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({kind},map[kind]))});
+  const d=await r.json().catch(()=>({}));t.textContent=(r.ok?'✓ ':'✗ ')+(d.detail||d.error||('HTTP '+r.status));t.style.color=r.ok?'var(--ok)':'var(--crit)'}
+ catch(e){t.textContent='✗ '+e.message;t.style.color='var(--crit)'}
+}
+$('wizsheet').addEventListener('click',async e=>{
+ const nx=e.target.closest('[data-wznext]');if(nx){wizShow(+nx.dataset.wznext);return}
+ const sk=e.target.closest('[data-wzskip]');if(sk){try{sessionStorage.setItem('gx6.wizSkip','1')}catch(_){} closeWizard();return}
+ const tb=e.target.closest('[data-wztest]');if(tb){wizTest(tb.dataset.wztest);return}
+ if(e.target.id==='wz-pinset'){
+  const p1=$('wz-pin1').value.trim(),p2=$('wz-pin2').value.trim();
+  if(!/^\d{4,8}$/.test(p1)){$('wz-pinerr').textContent='PIN must be 4–8 digits.';return}
+  if(p1!==p2){$('wz-pinerr').textContent='PINs do not match.';return}
+  try{await post(B+'/api/pin/set',{pin:p1});$('wz-pinerr').textContent='';toast('PIN set — VPN changes are now protected.');await wizLoad();wizFill()}
+  catch(err){$('wz-pinerr').textContent=err.message}return}
+ if(e.target.id==='wz-save'){
+  const body={confirm:true,ha_url:$('wz-ha-url').value.trim(),ha_token:$('wz-ha-token').value.trim(),
+   pve_host:$('wz-pve-host').value.trim(),pve_token_id:$('wz-pve-id').value.trim(),pve_token_secret:$('wz-pve-secret').value.trim(),
+   media_url:$('wz-media-url').value.trim(),media_token:$('wz-media-token').value.trim()};
+  if(!confirm('Save these connections? Tokens are stored only in /etc/watchtower/config.env on this host (root-only, never in code).'))return;
+  try{const d=await post(B+'/api/setup/save',body);$('wz-saveerr').textContent='';toast('Saved'+(d.still_needs_token&&d.still_needs_token.length?' — still missing: '+d.still_needs_token.join(', '):' — all connected.'));await wizLoad();wizFill()}
+  catch(err){$('wz-saveerr').textContent=err.message}return}
+ if(e.target.id==='wz-install-agents'){
+  const picked=[...document.querySelectorAll('#wz-agents input[data-agent]:checked:not([disabled])')].map(x=>x.dataset.agent);
+  if(!picked.length){$('wz-agent-results').innerHTML='<p class="wztxt">No agents selected — tick at least one, or skip this step.</p>';return}
+  const confirmed=[];
+  for(const a of picked){if(confirm('Install '+a+'? This creates a small LXC on your Proxmox host (1 CPU / 512 MB / 4 GB).'))confirmed.push(a)}
+  if(!confirmed.length){$('wz-agent-results').innerHTML='<p class="wztxt">No agents confirmed — nothing was installed.</p>';return}
+  try{const d=await post(B+'/api/setup/install-agents',{agents:confirmed,confirmed:true});
+   $('wz-agent-results').innerHTML=d.agents.map(a=>'<p class="wztxt"><b>'+a.agent+'</b> — '+(a.status==='installed'?'installed ✓':esc(a.note))+'</p>'+(a.status==='installed'?'':'<div class="wizcmd">'+esc(a.command)+'</div><div class="btnrow"><button class="btn btn-sm" data-wzcopy="'+esc(a.command)+'">Copy command</button></div>')).join('');
+   await wizLoad();wizFill()}
+  catch(err){$('wz-agent-results').innerHTML='<p class="wztxt">Failed: '+esc(err.message)+'</p>'}return}
+ if(e.target.id==='wz-finish'){
+  try{await post(B+'/api/setup/complete',{confirm:true});toast('Setup complete.');closeWizard()}
+  catch(err){toast('Could not finish setup: '+err.message,true)}return}
+ const cp=e.target.closest('[data-wzcopy]');
+ if(cp){try{await navigator.clipboard.writeText(cp.dataset.wzcopy);toast('Command copied — run it as root on your Proxmox host.')}catch(_){toast('Copy failed — select the command text manually.',true)}}
+});
+$('reopenSetup').addEventListener('click',openWizard);
+// Auto-open on first run until completed (Skip dismisses it for this session only).
+wizLoad().then(s=>{let skip=false;try{skip=!!sessionStorage.getItem('gx6.wizSkip')}catch(_){}
+ if(s&&!s.done&&!skip)openWizard()});
+</script>
+</body>
+</html>

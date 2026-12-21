@@ -1,0 +1,16 @@
+[Unit]
+Description=Homelab service watcher (are services answering?)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/managers
+ExecStart=/usr/bin/python3 /opt/managers/service-watcher.py
+EnvironmentFile=/etc/managers/config.env
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

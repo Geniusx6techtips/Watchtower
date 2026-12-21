@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch Tower media agent (service health + VPN profiles)
+After=docker.service network-online.target
+Wants=docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/gx6-agent/gx6_agent.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1 @@
+{"name": "GX6 Watch Tower", "short_name": "Watch Tower", "start_url": "./", "display": "standalone", "orientation": "any", "background_color": "#05070d", "theme_color": "#05070d", "icons": [{"src": "icon-180.png", "sizes": "180x180", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"}], "scope": "./"}

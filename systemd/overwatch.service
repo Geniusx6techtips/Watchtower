@@ -1,0 +1,17 @@
+[Unit]
+Description=Watch Tower backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/overwatch
+ExecStart=/usr/bin/python3 /opt/overwatch/app.py
+Environment=PYTHONUNBUFFERED=1
+Environment=OVERWATCH_CONFIG=/etc/overwatch/config.json
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

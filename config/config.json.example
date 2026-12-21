@@ -1,0 +1,38 @@
+{
+  "_comment": "Watch Tower backend config \u2014 copy to /etc/overwatch/config.json (0600, root only). Structure only: secrets live in /etc/watchtower/config.env (see config.env.example), never here. Values in config.env override this file at startup.",
+  "autofix": true,
+  "cpu_sustain_minutes": 5,
+  "hang_minutes": 5,
+  "homeassistant": {
+    "public_url": "http://192.168.1.20:8123",
+    "token": "",
+    "url": "http://192.168.1.20:8123"
+  },
+  "interval": 10,
+  "max_fixes_per_hour": 3,
+  "media_agent": {
+    "token": "",
+    "url": "http://192.168.1.30:9201"
+  },
+  "nodes": [
+    {
+      "host": "192.168.1.10",
+      "secret": "",
+      "token_id": "root@pam!watchtower"
+    }
+  ],
+  "owner": {
+    "credit": "Built by Adhip Pandey \u00b7 GeniusX6",
+    "name": "Adhip Pandey",
+    "nickname": "GeniusX6"
+  },
+  "port": 8081,
+  "self": "",
+  "subnet": "192.168.0.0/24",
+  "thresholds": {
+    "cpu": 0.9,
+    "disk": 0.9,
+    "mem": 0.92,
+    "storage": 0.9
+  }
+}
