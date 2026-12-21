@@ -159,7 +159,12 @@ class MainActivity : Activity() {
             addView(input)
             addView(btn("Test & connect", primary = true) {
                 var url = input.text.toString().trim().trimEnd('/')
-                if (!url.startsWith("http")) url = "http://$url"
+                // forgive common typing: https, trailing /wt, paths, spaces
+                url = url.replace(" ", "").removeSuffix("/wt").removeSuffix("/wt/")
+                if (url.contains("://")) {
+                    val rest = url.substringAfter("://").substringBefore("/")
+                    url = "http://" + rest
+                } else url = "http://" + url.substringBefore("/")
                 if (!Regex(":\\d+$").containsMatchIn(url)) url += ":8123"
                 toast("Testing $url …")
                 thread {
@@ -171,7 +176,7 @@ class MainActivity : Activity() {
                             buildShell(); render(); poll()
                         }
                     } catch (e: Exception) {
-                        runOnUiThread { toast("Couldn't connect: ${e.message}. Check the IP, port 8123, and that you're on home Wi-Fi or Tailscale.") }
+                        runOnUiThread { toast("Couldn't connect to $url — ${e.message}. Home Wi-Fi: use the LAN IP. Away: turn Tailscale ON and use the 100.x address.") }
                     }
                 }
             })
