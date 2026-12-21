@@ -3,6 +3,8 @@ on:
   push:
     paths: ["android/**", ".github/workflows/build-apk.yml"]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,7 +17,16 @@ jobs:
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk WatchTower.apk
       - uses: actions/upload-artifact@v4
         with:
           name: watch-tower-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: WatchTower.apk
+      - name: Publish APK release (direct download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Watch Tower Android APK (latest)
+          body: Install WatchTower.apk on your Android phone, open it, and follow the in-app Proxmox install + connect guide.
+          files: WatchTower.apk
