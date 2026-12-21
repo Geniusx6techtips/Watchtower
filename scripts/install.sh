@@ -36,13 +36,14 @@ REPO_TARBALL="${REPO_TARBALL:-https://github.com/Geniusx6techtips/Watchtower/arc
 
 VMID="${VMID:-}"; WT_HOSTNAME="${WT_HOSTNAME:-watchtower}"; STORAGE="${STORAGE:-local-lvm}"
 TEMPLATE_STORAGE="${TEMPLATE_STORAGE:-local}"; CORES="${CORES:-2}"; MEMORY="${MEMORY:-2048}"
-DISK="${DISK:-8}"; IPMODE="${IPMODE:-dhcp}"; NON_INTERACTIVE=0; FORCE=0
+DISK="${DISK:-8}"; IPMODE="${IPMODE:-dhcp}"; NON_INTERACTIVE=0; FORCE=0; NO_AGENTS=0
 while [ $# -gt 0 ]; do case "$1" in
   --vmid) VMID="$2"; shift 2;; --hostname) WT_HOSTNAME="$2"; shift 2;;
   --storage) STORAGE="$2"; shift 2;; --cores) CORES="$2"; shift 2;;
   --memory) MEMORY="$2"; shift 2;; --disk) DISK="$2"; shift 2;;
   --non-interactive) NON_INTERACTIVE=1; shift;;
   --force) FORCE=1; shift;;
+  --no-agents) NO_AGENTS=1; shift;;
   --help|-h) sed -n '2,30p' "$0"; exit 0;;
   *) echo "Unknown option: $1" >&2; exit 1;; esac; done
 
@@ -102,13 +103,14 @@ done
 HA_URL="${HA_URL:-}"; HA_TOKEN="${HA_TOKEN:-}"; PVE_HOST="${PVE_HOST:-}"
 PVE_TOKEN_ID="${PVE_TOKEN_ID:-}"; PVE_TOKEN_SECRET="${PVE_TOKEN_SECRET:-}"
 MEDIA_AGENT_URL="${MEDIA_AGENT_URL:-}"; MEDIA_AGENT_TOKEN="${MEDIA_AGENT_TOKEN:-}"
-SUBNET="${SUBNET:-192.168.0.0/24}"; WT_PIN="${WT_PIN:-}"
+WT_PIN="${WT_PIN:-}"
+[ -n "$PVE_HOST" ] || PVE_HOST="$(hostname -I 2>/dev/null | awk '{print $1}')"
+SUBNET="${SUBNET:-$(echo "$PVE_HOST" | awk -F. 'NF==4{print $1"."$2"."$3".0/24"}')}"
+SUBNET="${SUBNET:-192.168.1.0/24}"
 if [ "$NON_INTERACTIVE" -eq 0 ]; then
   [ -n "$HA_URL" ] || { printf 'Home Assistant URL (e.g. http://192.168.1.20:8123): '; read -r HA_URL; }
   [ -n "$HA_TOKEN" ] || { printf 'Home Assistant long-lived token (Enter to skip, set it later in the setup guide): '; read -r -s HA_TOKEN; echo; }
-  [ -n "$PVE_HOST" ] || { printf 'Proxmox node host/IP: '; read -r PVE_HOST; }
-  [ -n "$PVE_TOKEN_ID" ] || { printf 'Proxmox API token id (e.g. root@pam!watchtower): '; read -r PVE_TOKEN_ID; }
-  [ -n "$PVE_TOKEN_SECRET" ] || { printf 'Proxmox API token secret: '; read -r -s PVE_TOKEN_SECRET; echo; }
+  echo "Proxmox host $PVE_HOST — an API token will be created automatically."
   [ -n "$MEDIA_AGENT_URL" ] || { printf 'Media agent URL (Enter to skip media/VPN): '; read -r MEDIA_AGENT_URL; }
   if [ -n "$MEDIA_AGENT_URL" ] && [ -z "$MEDIA_AGENT_TOKEN" ]; then printf 'Media agent shared token: '; read -r -s MEDIA_AGENT_TOKEN; echo; fi
   if [ -z "$WT_PIN" ]; then
@@ -120,7 +122,7 @@ if [ -n "$WT_PIN" ]; then
   [ "${#WT_PIN}" -ge 4 ] && [ "${#WT_PIN}" -le 8 ] || die "WT_PIN must be 4-8 digits."
 fi
 [ -n "$HA_TOKEN" ] || echo "NOTE: no HA_TOKEN — Home Assistant will show as offline until you add one (setup guide, or /etc/watchtower/config.env)."
-[ -n "$PVE_TOKEN_SECRET" ] || echo "NOTE: no Proxmox token — nodes/guests will show as offline until you add one."
+[ -n "$PVE_TOKEN_SECRET" ] || echo "Proxmox API token: will be auto-created (root@pam!watchtower) so every current and future LXC/VM is monitored."
 
 # --- refuse to overwrite an existing Watch Tower LXC without --force -------
 if [ -z "$VMID" ]; then VMID="$(pvesh get /cluster/nextid 2>/dev/null || echo 121)"; fi
@@ -149,6 +151,17 @@ echo "  Media:    ${MEDIA_AGENT_URL:-<not set>}   PIN: $([ -n "$WT_PIN" ] && ech
 echo "  Secrets go only to /etc/watchtower/config.env (0600) inside the new LXC."
 if [ "$NON_INTERACTIVE" -eq 0 ]; then
   ask_yn "Create this LXC?" || die "Aborted — nothing was created."
+fi
+
+if [ -z "$PVE_TOKEN_SECRET" ]; then
+  say "Creating Proxmox API token root@pam!watchtower (auto — nothing for you to make)"
+  pveum user token remove root@pam watchtower >/dev/null 2>&1 || true
+  TOKEN_JSON="$(pveum user token add root@pam watchtower --privsep 0 --output-format json 2>/dev/null || true)"
+  PVE_TOKEN_SECRET="$(printf '%s' "$TOKEN_JSON" | python3 -c "import json,sys
+try: print(json.load(sys.stdin).get('value',''))
+except Exception: print('')" 2>/dev/null || true)"
+  if [ -n "$PVE_TOKEN_SECRET" ]; then PVE_TOKEN_ID="root@pam!watchtower"; echo "Token created and stored only inside the Watch Tower LXC (0600)."
+  else echo "WARNING: could not auto-create the token — add one later in the setup guide."; fi
 fi
 
 say "Finding a Debian 12 template"
@@ -224,29 +237,17 @@ pct exec "$VMID" -- curl -fsS http://127.0.0.1:8123/wt/ -o /dev/null
 pct exec "$VMID" -- curl -fsS http://127.0.0.1:8123/wt/api/state -o /dev/null
 pct exec "$VMID" -- curl -fsS http://127.0.0.1:8123/wt/api/setup -o /dev/null
 
-# --- manager agents: ask for each one, install only on an explicit yes ----
+# --- manager agents: ALL installed by default — one command, everything ---
 WT_URL="http://$LXC_IP:8123"
-for AGENT in service-manager network-manager service-watcher; do
-  case "$AGENT" in
-    service-manager) DESC="system health (load, memory, disk, updates)";;
-    network-manager) DESC="network + VPN (gateway, DNS, internet, VPN healing)";;
-    service-watcher) DESC="service checks (HTTP checks for every discovered service)";;
-  esac
-  if [ "$NON_INTERACTIVE" -eq 1 ]; then
-    case ",${INSTALL_AGENTS:-}," in
-      *",$AGENT",*) bash "$ROOT/scripts/install-agents.sh" --agent "$AGENT" --wt-url "$WT_URL" --yes \
-        || echo "WARNING: $AGENT install failed — retry with: bash scripts/install-agents.sh --agent $AGENT --wt-url $WT_URL";;
-      *) echo "Skipping $AGENT (non-interactive, not in INSTALL_AGENTS) — install it later from the setup guide.";;
-    esac
-    continue
-  fi
-  if ask_yn "Install $AGENT ($DESC)?"; then
+if [ "$NO_AGENTS" -eq 1 ] || [ "${INSTALL_AGENTS:-}" = "none" ]; then
+  echo "Skipping manager agents (--no-agents). Add them later from the setup guide."
+else
+  for AGENT in service-manager network-manager service-watcher; do
+    say "Installing $AGENT agent (its own small LXC)"
     bash "$ROOT/scripts/install-agents.sh" --agent "$AGENT" --wt-url "$WT_URL" --yes \
       || echo "WARNING: $AGENT install failed — retry with: bash scripts/install-agents.sh --agent $AGENT --wt-url $WT_URL"
-  else
-    echo "Skipped $AGENT — nothing installed. The setup guide in the dashboard can add it later."
-  fi
-done
+  done
+fi
 
 echo ""
 echo "Done. Watch Tower v1.0.0 is now its own LXC:"
@@ -255,9 +256,18 @@ echo "  IP:      $LXC_IP"
 echo "  Open:    $WT_URL/wt/"
 echo "  Media:   $WT_URL/wt/#media"
 echo ""
-echo "The setup guide opens on first visit — it walks through the PIN,"
-echo "Proxmox / Home Assistant / media connections (with a Test button"
-echo "for each) and the manager agents. Reopen it any time from Insights."
+echo "Installed: Watch Tower + service-manager + network-manager + service-watcher."
+echo "It evolves by itself: every new LXC/VM you create appears within ~10 seconds,"
+echo "and new services are auto-discovered every 10 minutes (or tap Scan now)."
+echo ""
+echo "ANDROID APP — install the APK, then connect:"
+echo "  1. Download: https://github.com/Geniusx6techtips/Watchtower/releases/download/apk-latest/WatchTower.apk"
+echo "  2. Open the app, enter:  $WT_URL   (home Wi-Fi)"
+echo "     Away from home use your Tailscale address instead, e.g. http://100.x.x.x:8123"
+echo "  3. Tap Test & connect — done. The app also shows this full guide."
+echo ""
+echo "Optional extras (setup guide in the dashboard, Insights -> Setup):"
+echo "Home Assistant token and media/VPN agent, with a Test button for each."
 if [ -n "$WT_PIN" ]; then echo "A Media PIN was set at install."; else echo "No PIN was set — set one in the setup guide (step 1) or the Media tab."; fi
 if [ -z "$HA_TOKEN" ] || [ -z "$PVE_TOKEN_SECRET" ]; then
   echo "Still missing a token? Add it in the setup guide — no reinstall needed."

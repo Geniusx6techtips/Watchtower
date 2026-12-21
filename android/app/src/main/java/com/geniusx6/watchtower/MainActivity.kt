@@ -178,9 +178,45 @@ class MainActivity : Activity() {
             addView(tv("No Watch Tower yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(tv(cmd, 12f, green))
+            addView(btn("📦 Full install guide — what & how") { showInstallGuide() })
             addView(btn("Copy install command") { copy(cmd); toast("Copied — paste it in your Proxmox shell (Datacenter → node → Shell)") })
             addView(tv("The installer creates its own LXC, asks for your Proxmox / Home Assistant tokens " +
                 "(or skip and use the setup guide in the dashboard), and prints the address to enter above.", 13f, muted))
+        })
+    }
+
+
+    // ---------- full install guide (what + how, inside the app) ----------
+    private fun showInstallGuide() {
+        content.removeAllViews()
+        val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
+        content.addView(cardView {
+            addView(tv("📦 Install Watch Tower on Proxmox", 20f, fg, true))
+            addView(tv("WHAT one command installs — everything necessary:\n" +
+                "• Watch Tower server (its own LXC, dashboard + this app's backend)\n" +
+                "• service-manager agent LXC — system health, updates, failed units\n" +
+                "• network-manager agent LXC — gateway/DNS/internet/VPN healing\n" +
+                "• service-watcher agent LXC — checks every discovered service\n" +
+                "• Proxmox API token — created automatically, you make nothing\n\n" +
+                "HOW — 3 steps, about 5 minutes:\n" +
+                "1. On a computer/phone browser open your Proxmox: https://<proxmox-ip>:8006 and log in as root.\n" +
+                "2. Left side: Datacenter → your node → Shell. Paste the one command below and press Enter.\n" +
+                "3. It asks only optional things (Home Assistant, media/VPN, PIN — Enter skips), shows a summary, you confirm once. It prints your Watch Tower address at the end.\n\n" +
+                "THEN CONNECT THIS APP:\n" +
+                "• Home Wi-Fi: enter http://<printed-ip>:8123 → Test & connect.\n" +
+                "• Away from home: turn Tailscale on, use http://100.x.x.x:8123.\n\n" +
+                "IT EVOLVES BY ITSELF:\n" +
+                "• New LXC/VM you create → appears here within ~10 seconds.\n" +
+                "• New service on any guest → auto-discovered within 10 minutes (More → Scan now forces it).\n" +
+                "• Nothing to reinstall when your homelab grows.\n\n" +
+                "OPTIONAL EXTRAS (dashboard → Insights → Setup, Test button each):\n" +
+                "• Home Assistant: long-lived token (HA → Profile → Security).\n" +
+                "• Media/VPN: media agent on your Docker media host for Fix-all + VPN control.\n\n" +
+                "TROUBLE? App can't connect = check same Wi-Fi or Tailscale on, IP correct, port 8123, Watch Tower LXC running in Proxmox.", 14f, muted))
+            addView(tv(cmd, 12f, green))
+            addView(btn("Copy the one install command", primary = true) { copy(cmd); toast("Copied — paste in Proxmox: node → Shell") })
+            addView(btn("I installed it — connect now") { showConnect() })
+            addView(btn("Get the latest APK") { open("https://github.com/Geniusx6techtips/Watchtower/releases/download/apk-latest/WatchTower.apk") })
         })
     }
 
@@ -204,6 +240,7 @@ class MainActivity : Activity() {
             addView(tv("Can't reach Watch Tower", 18f, accent, true))
             addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), server address right, Watch Tower LXC running.", 14f, muted))
             addView(btn("Change server address") { showConnect() })
+            addView(btn("📦 Proxmox install guide") { showInstallGuide() })
             addView(btn("Retry", primary = true) { poll(once = true) })
         })
     }
@@ -380,6 +417,7 @@ class MainActivity : Activity() {
             addView(tv("Alerts: background check every ~15 min, notifies if health drops or a guest/VPN goes down. " +
                 "Keep Tailscale on away from home so the app can reach your server.", 13f, muted))
             addView(btn("Change server address") { showConnect() })
+            addView(btn("📦 Proxmox install guide") { showInstallGuide() })
             addView(btn("Set Media PIN") {
                 val input = EditText(this@MainActivity).apply { hint = "4–8 digit PIN"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
                 AlertDialog.Builder(this@MainActivity).setTitle("Media PIN")
@@ -391,7 +429,7 @@ class MainActivity : Activity() {
             addView(btn("Open web dashboard") { open(server() + "/wt/") })
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Watch Tower v1.0.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
+            addView(tv("GX6 Watch Tower v1.1.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
         })
     }
 

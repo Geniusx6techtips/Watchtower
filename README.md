@@ -87,21 +87,27 @@ for the whole homelab. First launch prompts you to connect: enter your
 Watch Tower address (home Wi-Fi `http://<lxc-ip>:8123`, or your Tailscale
 address away from home), tap **Test & connect**, done. No account, no cloud.
 
-Get the APK: GitHub **Actions → Build Android APK → latest run → Artifacts**,
+Get the APK (direct download, always the latest build):
+**https://github.com/Geniusx6techtips/Watchtower/releases/download/apk-latest/WatchTower.apk**
 or build it yourself: `cd android && gradle assembleDebug`
 (APK in `app/build/outputs/apk/debug/`). Install it on your phone
 (allow "install unknown apps" for your browser/files app once).
 
-It checks preflight first (root, `pct`, Proxmox 9.x, free RAM + disk),
-asks for tokens and an optional Media PIN (or takes them from env vars),
-shows a summary and asks you to confirm, then creates a dedicated
+One command installs **everything**: the Watch Tower LXC **plus all three
+manager agents** (service-manager, network-manager, service-watcher), and it
+**auto-creates the Proxmox API token** (`root@pam!watchtower`) — you make
+nothing by hand. It checks preflight first (root, `pct`, Proxmox 9.x, free
+RAM + disk), asks only for optional Home Assistant / media details and a
+Media PIN (Enter skips; env vars work too), shows a summary, then creates a dedicated
 Debian 12 LXC called `watchtower`, installs python3 + nginx, deploys the
 dashboard + backend, and prints the new URL (`http://<lxc-ip>:8123/wt/`).
+**It evolves by itself:** Watch Tower polls Proxmox every 10 seconds, so
+every new LXC/VM you create appears automatically, and service
+auto-discovery re-scans every 10 minutes (new guests at once; **Scan now**
+forces it). The Android app refreshes every 10 seconds to match.
 It refuses to overwrite an existing Watch Tower LXC unless `--force` is
 given. Options: `--vmid 121 --hostname watchtower --storage local-lvm
---cores 2 --memory 2048 --disk 8 --non-interactive` (with
-`INSTALL_AGENTS=service-manager,network-manager` to install agents
-without asking). Secrets go only to `/etc/watchtower/config.env` (0600)
+--cores 2 --memory 2048 --disk 8 --non-interactive --no-agents`. Secrets go only to `/etc/watchtower/config.env` (0600)
 inside the new LXC — never into the repo or `config.json`.
 
 > `pct create` in the installer was tested end-to-end against stubbed
