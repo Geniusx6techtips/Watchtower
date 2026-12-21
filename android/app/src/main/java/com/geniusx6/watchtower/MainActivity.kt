@@ -35,7 +35,7 @@ class MainActivity : Activity() {
     private val bg = Color.parseColor("#0B0E14")
     private val card = Color.parseColor("#151B28")
     private val line = Color.parseColor("#26314A")
-    private val text = Color.parseColor("#EDF2FA")
+    private val fg = Color.parseColor("#EDF2FA")
     private val muted = Color.parseColor("#93A4C0")
     private val accent = Color.parseColor("#E5322D")
     private val green = Color.parseColor("#2ECC71")
@@ -70,7 +70,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(6))
         }
-        header.addView(tv("👁  Watch Tower", 22f, text, true))
+        header.addView(tv("👁  Watch Tower", 22f, fg, true))
         header.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(btn("↻ Refresh") { poll(once = true) })
         root.addView(header)
@@ -145,7 +145,7 @@ class MainActivity : Activity() {
     private fun showConnect(firstRun: Boolean = false) {
         content.removeAllViews()
         content.addView(cardView {
-            addView(tv(if (firstRun) "Welcome to Watch Tower 👁" else "Connect to your server", 20f, text, true))
+            addView(tv(if (firstRun) "Welcome to Watch Tower 👁" else "Connect to your server", 20f, fg, true))
             addView(tv("One app for your whole Proxmox homelab: nodes, guests, media & VPN, " +
                 "Home Assistant, discovery, backups and alerts.\n\n" +
                 "1. Watch Tower must be installed on your Proxmox (one command, below).\n" +
@@ -154,7 +154,7 @@ class MainActivity : Activity() {
                 "3. Tap Test & connect. That's it — no account, nothing leaves your network.", 14f, muted))
             val input = EditText(this@MainActivity).apply {
                 hint = "http://192.168.1.50:8123"; setText(server().ifEmpty { "http://" })
-                setTextColor(text); setHintTextColor(muted); inputType = InputType.TYPE_TEXT_VARIATION_URI
+                setTextColor(fg); setHintTextColor(muted); inputType = InputType.TYPE_TEXT_VARIATION_URI
             }
             addView(input)
             addView(btn("Test & connect", primary = true) {
@@ -175,7 +175,7 @@ class MainActivity : Activity() {
                     }
                 }
             })
-            addView(tv("No Watch Tower yet? Run this ONE command as root on your Proxmox host:", 14f, text, true))
+            addView(tv("No Watch Tower yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(tv(cmd, 12f, green))
             addView(btn("Copy install command") { copy(cmd); toast("Copied — paste it in your Proxmox shell (Datacenter → node → Shell)") })
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
         content.addView(section("Nodes"))
         arr(s, "nodes").forEach { n ->
             content.addView(cardView {
-                addView(tv("${if (n.optBoolean("online")) "🟢" else "🔴"} ${n.optString("name")}", 16f, text, true))
+                addView(tv("${if (n.optBoolean("online")) "🟢" else "🔴"} ${n.optString("name")}", 16f, fg, true))
                 addView(tv("CPU ${(n.optDouble("cpu") * 100).toInt()}% · RAM ${gb(n.optLong("mem"))}/${gb(n.optLong("maxmem"))} GB · " +
                     "disk ${(n.optDouble("rootfs") * 100).toInt()}% · up ${uptime(n.optLong("uptime"))}", 13f, muted))
                 addView(bar((n.optDouble("cpu") * 100).toInt()))
@@ -242,7 +242,7 @@ class MainActivity : Activity() {
         content.addView(section("Latest events"))
         arr(s, "events").take(12).forEach { e ->
             content.addView(cardView {
-                addView(tv("${when (e.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "🟢" }} ${e.optString("title")}", 14f, text))
+                addView(tv("${when (e.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "🟢" }} ${e.optString("title")}", 14f, fg))
                 e.optString("detail").takeIf { it.isNotEmpty() }?.let { addView(tv(it, 13f, muted)) }
             })
         }
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
         content.addView(section("Storage"))
         arr(s, "storage").forEach { st ->
             content.addView(cardView {
-                addView(tv("${st.optString("node")} / ${st.optString("name")}", 15f, text, true))
+                addView(tv("${st.optString("node")} / ${st.optString("name")}", 15f, fg, true))
                 addView(tv("${gb(st.optLong("used"))} / ${gb(st.optLong("total"))} GB · ${(st.optDouble("pct") * 100).toInt()}% · ${st.optString("status")}", 13f, muted))
                 addView(bar((st.optDouble("pct") * 100).toInt()))
             })
@@ -271,7 +271,7 @@ class MainActivity : Activity() {
 
     private fun guestCard(g: JSONObject): View = cardView {
         val running = g.optString("status") == "running"
-        addView(tv("${if (running) "🟢" else "🔴"} ${g.optString("name")}  ·  ${g.optString("type").uppercase()} ${g.optInt("vmid")}", 16f, text, true))
+        addView(tv("${if (running) "🟢" else "🔴"} ${g.optString("name")}  ·  ${g.optString("type").uppercase()} ${g.optInt("vmid")}", 16f, fg, true))
         addView(tv("${g.optString("node")} · ${g.optString("status")} · CPU ${(g.optDouble("cpu_pct") * 100).toInt()}% · " +
             "RAM ${gb(g.optLong("mem"))}/${gb(g.optLong("maxmem"))} GB · ${g.optString("primary_ip")}", 13f, muted))
         g.optJSONObject("backup")?.let { b ->
@@ -310,7 +310,7 @@ class MainActivity : Activity() {
         arr(m, "containers").forEach { c ->
             content.addView(cardView {
                 val name = c.optString("name")
-                addView(tv("${if (c.optString("state") == "running") "🟢" else "🔴"} $name", 15f, text, true))
+                addView(tv("${if (c.optString("state") == "running") "🟢" else "🔴"} $name", 15f, fg, true))
                 addView(tv("${c.optString("state")} · ${c.optString("status")}", 13f, muted))
                 addView(btn("Restart $name") {
                     confirm("Restart $name?", "") { post("/media/restart", JSONObject().put("name", name), "Restarting $name") }
@@ -339,7 +339,7 @@ class MainActivity : Activity() {
                 val name = c.optString("name", eid)
                 val on = c.optString("state") == "on"
                 content.addView(cardView {
-                    addView(tv("${if (on) "🟢" else "⚪"} $name", 15f, text, true))
+                    addView(tv("${if (on) "🟢" else "⚪"} $name", 15f, fg, true))
                     addView(btn(if (on) "Turn off" else "Turn on", primary = !on) {
                         post("/ha/call", JSONObject().put("entity_id", eid).put("service", "toggle"), "$name toggled")
                     })
@@ -349,14 +349,14 @@ class MainActivity : Activity() {
         val cams = arr(ha, "cameras")
         if (cams.isNotEmpty()) {
             content.addView(section("Cameras"))
-            cams.forEach { c -> content.addView(cardView { addView(tv("📷 ${c.optString("name", c.optString("entity_id"))} — ${c.optString("state")}", 14f, text)) }) }
+            cams.forEach { c -> content.addView(cardView { addView(tv("📷 ${c.optString("name", c.optString("entity_id"))} — ${c.optString("state")}", 14f, fg)) }) }
         }
     }
 
     private fun renderMore(s: JSONObject) {
         content.addView(section("Insights"))
         arr(s, "insights").forEach { i ->
-            content.addView(cardView { addView(tv("${when (i.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "💡" }} ${i.optString("text")}", 14f, text)) })
+            content.addView(cardView { addView(tv("${when (i.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "💡" }} ${i.optString("text")}", 14f, fg)) })
         }
         val disc = arr(s, "discovered")
         content.addView(section("Discovery (${disc.size} services)"))
@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         disc.take(40).forEach { d ->
             content.addView(cardView {
                 val key = d.optString("key", "${d.optString("guest_key")}|${d.optInt("port")}")
-                addView(tv("${d.optString("name", d.optString("title", "Service"))} · :${d.optInt("port")}", 14f, text, true))
+                addView(tv("${d.optString("name", d.optString("title", "Service"))} · :${d.optInt("port")}", 14f, fg, true))
                 addView(tv("${d.optString("guest", d.optString("ip"))} ${if (d.optBoolean("added")) "· ★ tracked" else ""}", 13f, muted))
                 val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
                 row.addView(btn(if (d.optBoolean("added")) "Untrack" else "Track ★") {
@@ -376,7 +376,7 @@ class MainActivity : Activity() {
         }
         content.addView(section("Settings"))
         content.addView(cardView {
-            addView(tv("Server: ${server()}", 14f, text, true))
+            addView(tv("Server: ${server()}", 14f, fg, true))
             addView(tv("Alerts: background check every ~15 min, notifies if health drops or a guest/VPN goes down. " +
                 "Keep Tailscale on away from home so the app can reach your server.", 13f, muted))
             addView(btn("Change server address") { showConnect() })
@@ -410,7 +410,7 @@ class MainActivity : Activity() {
     }
     private fun btn(label: String, primary: Boolean = false, onClick: () -> Unit) = Button(this).apply {
         text = label; isAllCaps = false; textSize = 14f
-        setTextColor(if (primary) Color.WHITE else text)
+        setTextColor(if (primary) Color.WHITE else fg)
         background = GradientDrawable().apply {
             cornerRadius = dp(10).toFloat(); setColor(if (primary) accent else line)
         }
@@ -431,7 +431,7 @@ class MainActivity : Activity() {
         })
         return outer
     }
-    private fun section(t: String) = tv(t, 17f, text, true).apply { setPadding(0, dp(16), 0, dp(6)) }
+    private fun section(t: String) = tv(t, 17f, fg, true).apply { setPadding(0, dp(16), 0, dp(6)) }
     private fun cardView(build: LinearLayout.() -> Unit): View {
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12))
