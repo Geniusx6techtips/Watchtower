@@ -413,7 +413,7 @@ class MainActivity : Activity() {
                         post("/proxmox/guest/action", JSONObject()
                             .put("node", g.optString("node")).put("type", g.optString("type"))
                             .put("vmid", g.optInt("vmid")).put("action", action)
-                            .put("pin", prefs().getString("pin", "") ?: ""), "$label sent")
+                            .put("pin", prefs.getString("pin", "") ?: ""), "$label sent")
                     }
                 }
                 if (running) { row.addView(act("Reboot", "reboot")); row.addView(act("Shutdown", "shutdown")); row.addView(act("Stop", "stop")) }
@@ -425,7 +425,7 @@ class MainActivity : Activity() {
                         post("/proxmox/snapshot", JSONObject()
                             .put("node", g.optString("node")).put("type", g.optString("type"))
                             .put("vmid", g.optInt("vmid")).put("name", name)
-                            .put("pin", prefs().getString("pin", "") ?: ""), "Snapshot started")
+                            .put("pin", prefs.getString("pin", "") ?: ""), "Snapshot started")
                     }
                 })
             })
@@ -520,7 +520,7 @@ class MainActivity : Activity() {
             val last = b?.optLong("last", 0) ?: 0
             val ageDays = if (last > 0) (nowSec - last) / 86400 else -1
             content.addView(cardView {
-                addView(tv("${if (ageDays in 0..7) "🟢" else "🟠"} ${g.optString("name")} — " +
+                addView(tv("${if (ageDays in 0L..7L) "🟢" else "🟠"} ${g.optString("name")} — " +
                     (if (last > 0) "${ageDays}d ago · ${b?.optString("where")} · ${gb(b?.optLong("size") ?: 0)} GB · ${b?.optInt("count")} copy(ies)" else "no backup found"), 14f, fg))
                 addView(btn("Back up now") {
                     confirm("Back up ${g.optString("name")} now?", "Snapshot backup to your backup storage.") {
@@ -613,7 +613,7 @@ class MainActivity : Activity() {
         Thread {
             try {
                 val body = JSONObject().put("node", pveNode).put("cmd", c)
-                    .put("pin", prefs().getString("pin", "") ?: "")
+                    .put("pin", prefs.getString("pin", "") ?: "")
                 val obj = JSONObject(http("POST", server() + "/wt/api/proxmox/shell", body))
                 shellOut = "$ $c\n" + (obj.optString("output").ifEmpty { obj.optString("error", "(no output)") })
             } catch (e: Exception) { shellOut = "$ $c\n⚠ ${e.message}" }
