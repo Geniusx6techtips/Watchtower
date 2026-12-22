@@ -49,7 +49,10 @@ class MainActivity : Activity() {
     private lateinit var statusLine: TextView
     private var tab = "overview"
     private var state: JSONObject? = null
-    private var detail: String? = null  // "node:<name>" or "guest:<key>"
+    private var detail: String? = null
+    private var pveNode: String = ""
+    private var pveData: JSONObject? = null
+    private var shellOut: String = ""  // "node:<name>" or "guest:<key>"
     private var polling = false
 
     private fun server(): String = prefs.getString("server", "")!!.trimEnd('/')
@@ -236,6 +239,7 @@ class MainActivity : Activity() {
         if (detail != null) { renderDetail(s); return }
         when (tab) {
             "overview" -> renderOverview(s)
+            "proxmox" -> renderProxmox(s)
             "fleet" -> renderFleet(s)
             "media" -> renderMedia(s)
             "home" -> renderHome(s)
@@ -383,6 +387,31 @@ class MainActivity : Activity() {
                 addView(tv("Disk", 11f, muted))
                 addView(bar(if (g.optLong("maxdisk") > 0) (g.optLong("disk") * 100 / g.optLong("maxdisk")).toInt() else 0))
             })
+            content.addView(cardView {
+                addView(tv("Proxmox power", 16f, fg, true))
+                val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                val running = g.optString("status") == "running"
+                fun act(label: String, action: String) = btn(label) {
+                    confirm("$label ${g.optString("name")}?", "Sent to Proxmox node ${g.optString("node")}.") {
+                        post("/proxmox/guest/action", JSONObject()
+                            .put("node", g.optString("node")).put("type", g.optString("type"))
+                            .put("vmid", g.optInt("vmid")).put("action", action)
+                            .put("pin", prefs().getString("pin", "") ?: ""), "$label sent")
+                    }
+                }
+                if (running) { row.addView(act("Reboot", "reboot")); row.addView(act("Shutdown", "shutdown")); row.addView(act("Stop", "stop")) }
+                else row.addView(act("Start", "start"))
+                addView(row)
+                addView(btn("Take snapshot") {
+                    val name = "app-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date())
+                    confirm("Snapshot $name?", "On ${g.optString("name")} (${g.optInt("vmid")}).") {
+                        post("/proxmox/snapshot", JSONObject()
+                            .put("node", g.optString("node")).put("type", g.optString("type"))
+                            .put("vmid", g.optInt("vmid")).put("name", name)
+                            .put("pin", prefs().getString("pin", "") ?: ""), "Snapshot started")
+                    }
+                })
+            })
             val svc = arr(s, "discovered").filter { it.optString("guest_key") == g.optString("key") || it.optString("guest") == g.optString("name") }
             if (svc.isNotEmpty()) {
                 content.addView(section("Services on this guest"))
@@ -397,6 +426,128 @@ class MainActivity : Activity() {
                 ev.forEach { e -> content.addView(cardView { addView(tv("${e.optString("title")} — ${e.optString("detail")}", 13f, muted)) }) }
             }
         }
+    }
+
+
+    // ---------- Proxmox tab: discs, storage, tasks, updates, shell ----------
+    private fun renderProxmox(s: JSONObject) {
+        val nodes = arr(s, "nodes").filter { it.optBoolean("online") }
+        if (pveNode.isEmpty() && nodes.isNotEmpty()) pveNode = nodes[0].optString("name")
+        content.addView(section("Proxmox node"))
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        nodes.forEach { n -> row.addView(btn(n.optString("name"), primary = n.optString("name") == pveNode) {
+            pveNode = n.optString("name"); pveData = null; render(); loadPve()
+        }) }
+        content.addView(row)
+        val d = pveData
+        if (d == null) {
+            content.addView(cardView { addView(tv("Loading discs, storage, tasks, updates…", 14f, muted)) })
+            loadPve()
+        } else if (d.has("error")) {
+            content.addView(cardView { addView(tv("⚠ ${d.optString("error")}\nServer update needed: re-run the one-command installer on Proxmox, or ask Muse to deploy it.", 14f, amber)) })
+        } else {
+            val ver = d.optJSONObject("version")
+            content.addView(cardView {
+                addView(tv("🧡 $pveNode · Proxmox ${ver?.optString("version")} (${ver?.optString("release")})", 16f, fg, true))
+                addView(tv("Shell: ${if (d.optBoolean("shell_ready")) "ready ✓" else "not set up yet"} · Updates waiting: ${arr(d, "updates").size}", 13f, muted))
+            })
+            content.addView(section("💾 Discs — tap SMART in shell for full health"))
+            arr(d, "disks").forEach { disk ->
+                val smart = disk.optJSONObject("smart")
+                val health = smart?.optString("health", "") ?: ""
+                content.addView(cardView {
+                    addView(tv("${if (health == "PASSED" || health.isEmpty()) "🟢" else "🔴"} ${disk.optString("devpath")} · ${disk.optString("model")}", 15f, fg, true))
+                    addView(tv("${gb(disk.optLong("size"))} GB · ${disk.optString("type")} · ${disk.optString("used")} · SMART: ${health.ifEmpty { "—" }} · wear ${disk.optString("wearout", "—")}", 13f, muted))
+                })
+            }
+            content.addView(section("🗄 Storage"))
+            arr(d, "storage").forEach { st ->
+                val pct = if (st.optLong("total") > 0) (st.optLong("used") * 100 / st.optLong("total")).toInt() else 0
+                content.addView(cardView {
+                    addView(tv("${st.optString("storage")} · ${st.optString("type")} · ${if (st.optBoolean("active")) "active" else "inactive"}", 15f, fg, true))
+                    addView(tv("${gb(st.optLong("used"))} / ${gb(st.optLong("total"))} GB ($pct%) · free ${gb(st.optLong("avail"))} GB · ${st.optString("content")}", 13f, muted))
+                    addView(bar(pct))
+                })
+            }
+            val upd = arr(d, "updates")
+            if (upd.isNotEmpty()) {
+                content.addView(section("⬆ Updates waiting (${upd.size})"))
+                content.addView(cardView { addView(tv(upd.take(12).joinToString("\n") { "${it.optString("Package")} ${it.optString("OldVersion")} → ${it.optString("Version")}" }, 12f, muted)) })
+            }
+            content.addView(section("⚙ Services"))
+            content.addView(cardView {
+                addView(tv(arr(d, "services").joinToString("\n") {
+                    "${if (it.optString("state") == "running") "🟢" else "🔴"} ${it.optString("name")} — ${it.optString("state")}"
+                }.ifEmpty { "—" }, 13f, muted))
+            })
+            content.addView(section("🌐 Network"))
+            content.addView(cardView {
+                addView(tv(arr(d, "network").joinToString("\n") {
+                    "${it.optString("iface")} · ${it.optString("type")} · ${it.optString("cidr", it.optString("address"))} ${if (it.optBoolean("active")) "✓" else ""}"
+                }.ifEmpty { "—" }, 13f, muted))
+            })
+            content.addView(section("📜 Recent tasks"))
+            arr(d, "tasks").take(10).forEach { t ->
+                content.addView(cardView {
+                    addView(tv("${t.optString("type")} ${t.optString("id")} — ${t.optString("status", "running")}", 13f, fg))
+                    addView(tv("${t.optString("user")} · ${java.text.SimpleDateFormat("dd MMM HH:mm", java.util.Locale.US).format(java.util.Date(t.optLong("starttime") * 1000))}", 12f, muted))
+                })
+            }
+        }
+        // Shell — always visible
+        content.addView(section("⌨ Shell on $pveNode (root)"))
+        content.addView(cardView {
+            val input = EditText(this@MainActivity).apply {
+                hint = "Type a command, e.g. df -h"
+                setTextColor(fg); setHintTextColor(muted); textSize = 15f
+                background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(bg); setStroke(1, line) }
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+            }
+            addView(input)
+            val quick = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("df -h", "lsblk", "pct list", "qm list").forEach { c ->
+                quick.addView(btn(c) { input.setText(c); runShell(c) })
+            }
+            addView(quick)
+            val quick2 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            listOf("pvesm status", "free -h", "uptime", "pveversion").forEach { c ->
+                quick2.addView(btn(c) { input.setText(c); runShell(c) })
+            }
+            addView(quick2)
+            addView(btn("▶ Run command", primary = true) { runShell(input.text.toString()) })
+            if (shellOut.isNotEmpty()) addView(tv(shellOut, 12f, fg).apply {
+                typeface = Typeface.MONOSPACE
+                background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(bg); setStroke(1, line) }
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+            })
+            addView(tv("Shell + power actions use your Watch Tower PIN if set (More → Settings). Anyone on your LAN/Tailscale can reach this until a PIN is set.", 11f, amber))
+        })
+    }
+    private fun loadPve() {
+        if (pveNode.isEmpty()) return
+        val node = pveNode
+        Thread {
+            try {
+                val txt = http("GET", server() + "/wt/api/proxmox/node?node=" + java.net.URLEncoder.encode(node, "UTF-8"), null)
+                val obj = JSONObject(txt)
+                runOnUiThread { if (pveNode == node) { pveData = obj; if (tab == "proxmox" && detail == null) render() } }
+            } catch (e: Exception) {
+                runOnUiThread { pveData = JSONObject().put("error", e.message ?: "failed"); if (tab == "proxmox") render() }
+            }
+        }.start()
+    }
+    private fun runShell(cmd: String) {
+        val c = cmd.trim(); if (c.isEmpty()) return
+        shellOut = "$ $c\nRunning…"; render()
+        Thread {
+            try {
+                val body = JSONObject().put("node", pveNode).put("cmd", c)
+                    .put("pin", prefs().getString("pin", "") ?: "")
+                val obj = JSONObject(http("POST", server() + "/wt/api/proxmox/shell", body))
+                shellOut = "$ $c\n" + (obj.optString("output").ifEmpty { obj.optString("error", "(no output)") })
+            } catch (e: Exception) { shellOut = "$ $c\n⚠ ${e.message}" }
+            runOnUiThread { if (tab == "proxmox") render() }
+        }.start()
     }
 
     private fun renderFleet(s: JSONObject) {

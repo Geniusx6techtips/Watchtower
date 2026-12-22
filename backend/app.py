@@ -246,6 +246,85 @@ def rebuild_apis():
     global APIS
     APIS = [PVE(n) for n in CFG.get("nodes", []) if n.get("host")]
 
+
+# ---------------------------------------------------------------- Proxmox deep integration
+# Discs/SMART, storage, tasks, updates, services, network, guest power +
+# snapshots, and a real shell (SSH key the installer creates; the public key
+# is added to the Proxmox host root account during install). Write actions
+# and shell require the Watch Tower PIN when one is set.
+import shlex as _shlex
+
+def _pve_for(node_name):
+    for api in APIS:
+        if api.n.get("name") == node_name or not node_name:
+            return api
+    return APIS[0] if APIS else None
+
+def _safe(fn, default=None):
+    try:
+        return fn()
+    except Exception as e:
+        return default if default is not None else {"error": str(e)[:160]}
+
+def proxmox_node(node_name):
+    api = _pve_for(node_name)
+    if not api:
+        return {"error": "Proxmox not configured"}
+    n = node_name or api.n.get("name", "")
+    disks = _safe(lambda: api.get(f"/nodes/{n}/disks/list"), [])
+    for d in disks if isinstance(disks, list) else []:
+        dev = d.get("devpath") or d.get("name") or ""
+        if dev:
+            d["smart"] = _safe(lambda dev=dev: api.get(
+                f"/nodes/{n}/disks/smart?disk={urllib.parse.quote(dev)}"), {})
+    return {
+        "node": n,
+        "version": _safe(lambda: api.get("/version"), {}),
+        "status": _safe(lambda: api.get(f"/nodes/{n}/status"), {}),
+        "disks": disks,
+        "storage": _safe(lambda: api.get(f"/nodes/{n}/storage"), []),
+        "tasks": (_safe(lambda: api.get(f"/nodes/{n}/tasks?limit=25"), []) or [])[:25],
+        "services": _safe(lambda: api.get(f"/nodes/{n}/services"), []),
+        "network": _safe(lambda: api.get(f"/nodes/{n}/network"), []),
+        "updates": _safe(lambda: api.get(f"/nodes/{n}/apt/update"), []),
+        "certificates": _safe(lambda: api.get(f"/nodes/{n}/certificates/info"), []),
+        "dns": _safe(lambda: api.get(f"/nodes/{n}/dns"), {}),
+        "time": _safe(lambda: api.get(f"/nodes/{n}/time"), {}),
+        "shell_ready": os.path.exists("/etc/watchtower/shell_key"),
+    }
+
+def proxmox_guest(node_name, gtype, vmid):
+    api = _pve_for(node_name)
+    if not api:
+        return {"error": "Proxmox not configured"}
+    base = f"/nodes/{node_name}/{gtype}/{vmid}"
+    return {
+        "status": _safe(lambda: api.get(base + "/status/current"), {}),
+        "config": _safe(lambda: api.get(base + "/config"), {}),
+        "snapshots": _safe(lambda: api.get(base + "/snapshot"), []),
+        "rrd": _safe(lambda: api.get(base + "/rrddata?timeframe=day"), []),
+    }
+
+def proxmox_shell(node_name, cmd):
+    api = _pve_for(node_name)
+    if not api:
+        return {"error": "Proxmox not configured"}
+    key = "/etc/watchtower/shell_key"
+    if not os.path.exists(key):
+        return {"error": "Shell not set up on this server yet - re-run the installer or add the Watch Tower shell key to the Proxmox host."}
+    host = api.n.get("host", "")
+    try:
+        r = subprocess.run(
+            ["ssh", "-i", key, "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new",
+             "-o", "ConnectTimeout=8", f"root@{host}", cmd],
+            capture_output=True, text=True, timeout=35)
+        out = (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
+        return {"ok": r.returncode == 0, "code": r.returncode, "output": out[-12000:]}
+    except subprocess.TimeoutExpired:
+        return {"error": "Command timed out after 35s"}
+    except Exception as e:
+        return {"error": str(e)[:200]}
+
 # ---------------------------------------------------------------- persistence
 P = {"seen_running": [], "ever_reachable": [], "events": [], "fixes": {}, "known": [],
      "installed": time.time(), "fix_total": 0}
@@ -1536,7 +1615,9 @@ def pin_ok(pin):
     if len(PIN_FAILS) >= 5:
         return None                      # locked for a few minutes
     p = P.get("pin") or ENV_PIN
-    if p and pin and hmac_eq(pin_hash(str(pin), p["salt"]), p["hash"]):
+    if not p:
+        return True   # no PIN set: LAN/Tailscale-only actions allowed (set a PIN to lock them)
+    if pin and hmac_eq(pin_hash(str(pin), p["salt"]), p["hash"]):
         return True
     PIN_FAILS.append(now)
     return False
@@ -2075,6 +2156,18 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 body = json.dumps({"snoozed": [{"key": k, "until": v.get("until")} for k, v in SNOOZED.items() if v.get("until", 0) > time.time()]}, default=str).encode()
             return self.send(200, body, "application/json")
+        if path.startswith("/api/proxmox/"):
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            node = (q.get("node") or [""])[0]
+            if path == "/api/proxmox/node":
+                return self.send(200, json.dumps(proxmox_node(node), default=str).encode(), "application/json")
+            if path == "/api/proxmox/guest":
+                gtype = (q.get("type") or ["lxc"])[0]
+                vmid = (q.get("vmid") or ["0"])[0]
+                if gtype not in ("lxc", "qemu") or not vmid.isdigit():
+                    return self.send(400, b'{"error":"bad guest"}', "application/json")
+                return self.send(200, json.dumps(proxmox_guest(node, gtype, vmid), default=str).encode(), "application/json")
+            return self.send(404, b'{"error":"not found"}', "application/json")
         if path == "/api/setup":
             with LOCK:
                 st = setup_status()
@@ -2098,6 +2191,51 @@ def _post(self):
     except Exception:
         return self.send(400, b'{"error":"bad json"}', "application/json")
     path = self.path.split("?")[0]
+    if path.startswith("/api/proxmox/"):
+        ok = pin_ok(body.pop("pin", ""))
+        if ok is None:
+            return self.send(429, b'{"error":"Too many wrong PINs - wait 5 minutes"}', "application/json")
+        if not ok:
+            return self.send(403, b'{"error":"Wrong PIN"}', "application/json")
+        node = str(body.get("node", ""))
+        api = _pve_for(node)
+        if not api:
+            return self.send(503, b'{"error":"Proxmox not configured"}', "application/json")
+        try:
+            if path == "/api/proxmox/shell":
+                cmd = str(body.get("cmd", "")).strip()
+                if not cmd or len(cmd) > 2000:
+                    return self.send(400, b'{"error":"bad command"}', "application/json")
+                event("info", f"Shell on {node}: {cmd[:80]}", "", "proxmox")
+                return self.send(200, json.dumps(proxmox_shell(node, cmd)).encode(), "application/json")
+            gtype, vmid = str(body.get("type", "")), str(body.get("vmid", ""))
+            if gtype not in ("lxc", "qemu") or not vmid.isdigit():
+                return self.send(400, b'{"error":"bad guest"}', "application/json")
+            base = f"/nodes/{node}/{gtype}/{vmid}"
+            if path == "/api/proxmox/guest/action":
+                action = str(body.get("action", ""))
+                if action not in ("start", "stop", "shutdown", "reboot", "suspend", "resume"):
+                    return self.send(400, b'{"error":"bad action"}', "application/json")
+                upid = api.post(base + f"/status/{action}", {})
+                event("info", f"Guest {vmid} {action}", str(upid), "proxmox")
+                return self.send(200, json.dumps({"ok": True, "upid": upid}).encode(), "application/json")
+            if path == "/api/proxmox/snapshot":
+                name = re.sub(r"[^A-Za-z0-9_-]", "", str(body.get("name", "")))[:40]
+                if not name:
+                    return self.send(400, b'{"error":"snapshot name required"}', "application/json")
+                upid = api.post(base + "/snapshot", {"snapname": name})
+                event("info", f"Snapshot {name} on guest {vmid}", str(upid), "proxmox")
+                return self.send(200, json.dumps({"ok": True, "upid": upid}).encode(), "application/json")
+            if path == "/api/proxmox/node/action":
+                action = str(body.get("action", ""))
+                if action not in ("reboot", "shutdown"):
+                    return self.send(400, b'{"error":"bad action"}', "application/json")
+                upid = api.post(f"/nodes/{node}/status", {"command": action})
+                event("warn", f"Node {node} {action} requested from app", str(upid), "proxmox")
+                return self.send(200, json.dumps({"ok": True, "upid": upid}).encode(), "application/json")
+            return self.send(404, b'{"error":"not found"}', "application/json")
+        except Exception as e:
+            return self.send(502, json.dumps({"error": str(e)[:250]}).encode(), "application/json")
     if path == "/api/agents/report":
         # NOTE: do NOT call this variable `agent` — _post also uses the
         # module-level agent() function (media-agent client) further down,

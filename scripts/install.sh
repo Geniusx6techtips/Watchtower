@@ -227,6 +227,13 @@ pct push "$VMID" "$WORK/overwatch.service" /etc/systemd/system/overwatch.service
 pct push "$VMID" "$WORK/config.json" /etc/overwatch/config.json
 pct push "$VMID" "$WORK/config.env" /etc/watchtower/config.env
 pct exec "$VMID" -- chmod 600 /etc/overwatch/config.json /etc/watchtower/config.env
+# App shell: key inside the LXC, public half trusted by this Proxmox host root.
+pct exec "$VMID" -- sh -c 'command -v ssh-keygen >/dev/null || (apt-get update -qq && apt-get install -y -qq openssh-client); [ -f /etc/watchtower/shell_key ] || ssh-keygen -t ed25519 -N "" -f /etc/watchtower/shell_key -C watchtower-app-shell; chmod 600 /etc/watchtower/shell_key'
+mkdir -p /root/.ssh; chmod 700 /root/.ssh
+SHELL_PUB="$(pct exec "$VMID" -- cat /etc/watchtower/shell_key.pub)"
+grep -qF "$SHELL_PUB" /root/.ssh/authorized_keys 2>/dev/null || echo "$SHELL_PUB" >> /root/.ssh/authorized_keys
+chmod 600 /root/.ssh/authorized_keys
+echo "App shell enabled (Watch Tower LXC key trusted by this host). Set a PIN in the app to lock shell/power actions."
 
 say "Installing python3 + nginx inside the LXC"
 pct exec "$VMID" -- bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 nginx curl iproute2 iputils-ping fping >/dev/null"
