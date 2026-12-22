@@ -81,7 +81,7 @@ class MainActivity : Activity() {
             prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
                 object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationError(code: Int, msg: CharSequence?) {
-                        if (code != android.hardware.biometrics.BiometricPrompt.ERROR_NEGATIVE_BUTTON) toast("Unlock failed: $msg")
+                        if (code != android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON) toast("Unlock failed: $msg")
                     }
                 })
         } catch (e: Exception) { toast("Biometric unavailable: ${e.message}") }
