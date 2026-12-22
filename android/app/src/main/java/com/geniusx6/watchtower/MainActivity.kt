@@ -8,6 +8,9 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
@@ -46,6 +49,7 @@ class MainActivity : Activity() {
     private lateinit var statusLine: TextView
     private var tab = "overview"
     private var state: JSONObject? = null
+    private var detail: String? = null  // "node:<name>" or "guest:<key>"
     private var polling = false
 
     private fun server(): String = prefs.getString("server", "")!!.trimEnd('/')
@@ -85,7 +89,7 @@ class MainActivity : Activity() {
             val b = TextView(this).apply {
                 this.text = label; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(14))
                 setTextColor(if (tab == id) accent else muted)
-                setOnClickListener { tab = id; buildShell(); render() }
+                setOnClickListener { tab = id; detail = null; buildShell(); render() }
             }
             tabs.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -229,6 +233,7 @@ class MainActivity : Activity() {
     private fun render() {
         val s = state ?: run { if (server().isNotEmpty()) renderLoading(); return }
         content.removeAllViews()
+        if (detail != null) { renderDetail(s); return }
         when (tab) {
             "overview" -> renderOverview(s)
             "fleet" -> renderFleet(s)
@@ -253,40 +258,144 @@ class MainActivity : Activity() {
     private fun renderOverview(s: JSONObject) {
         val sm = s.optJSONObject("summary") ?: JSONObject()
         val health = sm.optInt("health", 0)
+        val hColor = if (health >= 85) green else if (health >= 60) amber else accent
+        // hero: health ring + key numbers, one glance
         content.addView(cardView {
-            addView(tv("Health  $health%", 34f, if (health >= 85) green else if (health >= 60) amber else accent, true))
-            addView(bar(health))
-            addView(tv("${sm.optInt("running")}/${sm.optInt("guests")} guests running · " +
-                "${sm.optInt("nodes_online")}/${sm.optInt("nodes")} nodes online · " +
-                "${sm.optInt("crit")} critical · ${sm.optInt("warn")} warnings · " +
-                "${sm.optInt("fixes_24h")} auto-fixes (24 h)", 14f, muted))
-            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(btn("Fix all connections", primary = true) { confirm("Fix all connections?", "Gluetun first, then the media apps. Takes a few minutes.") { post("/media/fix-all", JSONObject(), "Fix-all started — Gluetun first") } })
-            row.addView(btn("Scan now") { post("/discovery/rescan", JSONObject(), "Scan started — new services appear in ~1 min") })
-            addView(row)
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            row.addView(RingView(health, hColor))
+            val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+            col.addView(tv("${sm.optInt("running")}/${sm.optInt("guests")} guests up", 18f, fg, true))
+            col.addView(tv("${sm.optInt("nodes_online")}/${sm.optInt("nodes")} nodes online", 14f, muted))
+            col.addView(tv("${sm.optInt("crit")} critical · ${sm.optInt("warn")} warnings", 14f, if (sm.optInt("crit") > 0) accent else muted))
+            col.addView(tv("${sm.optInt("fixes_24h")} auto-fixes today · ${sm.optInt("lan")} LAN devices", 14f, muted))
+            row.addView(col); addView(row)
+            val btns = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            btns.addView(btn("Fix all connections", primary = true) { confirm("Fix all connections?", "Gluetun first, then the media apps.") { post("/media/fix-all", JSONObject(), "Fix-all started") } })
+            btns.addView(btn("Scan now") { post("/discovery/rescan", JSONObject(), "Scan started") })
+            addView(btns)
         })
-        // what's down
-        val down = guests(s).filter { it.optString("status") != "running" }
-        if (down.isNotEmpty()) {
-            content.addView(section("⚠ Down / stopped"))
-            down.forEach { g -> content.addView(guestCard(g)) }
+        // tap-through stat tiles
+        val vpn = s.optJSONObject("media")?.optJSONObject("vpn")
+        val ha = s.optJSONObject("ha")
+        content.addView(tileRow(
+            statTile(if (vpn?.optBoolean("connected") == true) "VPN ✓" else "VPN ✗",
+                vpn?.optJSONObject("exit")?.optString("city") ?: "media", if (vpn?.optBoolean("connected") == true) green else accent) { tab = "media"; buildShell(); render() },
+            statTile(if (ha?.optBoolean("online") == true) "Home ✓" else "Home ✗",
+                "${ha?.optInt("lights_on")} lights on", if (ha?.optBoolean("online") == true) green else accent) { tab = "home"; buildShell(); render() },
+            statTile("${arr(s, "discovered").size}", "services found", fg) { tab = "more"; buildShell(); render() }
+        ))
+        // nodes visual — tap for deep dive
+        content.addView(section("Nodes — tap to deep-dive"))
+        arr(s, "nodes").forEach { n -> content.addView(nodeCard(n)) }
+        // guests grid — tap tile for deep dive
+        content.addView(section("Guests — tap to deep-dive"))
+        val gs = guests(s).sortedWith(compareBy({ it.optString("status") != "running" }, { it.optInt("vmid") }))
+        var i = 0
+        while (i < gs.size) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (j in 0..1) {
+                if (i + j < gs.size) row.addView(guestTile(gs[i + j]))
+                else row.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
+            }
+            content.addView(row); i += 2
         }
-        content.addView(section("Nodes"))
-        arr(s, "nodes").forEach { n ->
+        // alerts / events compact
+        val crit = arr(s, "events").filter { it.optString("sev") == "crit" || it.optString("sev") == "warn" }.take(4)
+        if (crit.isNotEmpty()) {
+            content.addView(section("⚠ Needs attention"))
+            crit.forEach { e -> content.addView(cardView {
+                addView(tv("${if (e.optString("sev") == "crit") "🔴" else "🟠"} ${e.optString("title")}", 14f, fg, true))
+                e.optString("detail").takeIf { it.isNotEmpty() }?.let { addView(tv(it, 13f, muted)) }
+            }) }
+        }
+    }
+
+    private fun nodeCard(n: JSONObject): View = cardView {
+        val online = n.optBoolean("online")
+        addView(tv("${if (online) "🟢" else "🔴"} ${n.optString("name")}  ${if (online) "" else "· OFFLINE"}", 17f, fg, true))
+        if (online) {
+            val cpu = (n.optDouble("cpu") * 100).toInt()
+            val ramPct = if (n.optLong("maxmem") > 0) (n.optLong("mem") * 100 / n.optLong("maxmem")).toInt() else 0
+            val disk = (n.optDouble("rootfs") * 100).toInt()
+            addView(tv("CPU $cpu%  ·  RAM ${gb(n.optLong("mem"))}/${gb(n.optLong("maxmem"))} GB ($ramPct%)  ·  Disk $disk%  ·  Up ${uptime(n.optLong("uptime"))}", 13f, muted))
+            addView(tv("CPU", 11f, muted)); addView(bar(cpu))
+            addView(tv("RAM", 11f, muted)); addView(bar(ramPct))
+            val hist = n.optJSONArray("cpu_hist")
+            if (hist != null && hist.length() > 1) {
+                addView(tv("CPU history", 11f, muted))
+                addView(SparkView((0 until hist.length()).map { hist.optDouble(it).toFloat() }, accent))
+            }
+        } else addView(tv("Not answering — guests on this node are unreachable.", 13f, accent))
+        setOnClickListener { detail = "node:" + n.optString("name"); render() }
+    }
+
+    private fun guestTile(g: JSONObject): View {
+        val running = g.optString("status") == "running"
+        val l = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(14).toFloat(); setColor(card)
+                setStroke(dp(2), if (running) green else accent)
+            }
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+            setOnClickListener { detail = "guest:" + g.optString("key"); render() }
+        }
+        l.addView(tv("${if (running) "🟢" else "🔴"} ${g.optString("name")}", 15f, fg, true))
+        l.addView(tv("${g.optString("type").uppercase()} ${g.optInt("vmid")} · ${g.optString("primary_ip")}", 12f, muted))
+        l.addView(tv("CPU ${String.format("%.1f", g.optDouble("cpu_pct") * 100)}% · RAM ${gb(g.optLong("mem"))} GB" +
+            (if (g.has("health") && !g.isNull("health")) " · ♥ ${g.optInt("health")}" else ""), 12f, muted))
+        return l
+    }
+
+    // ---------- deep-dive pages ----------
+    private fun renderDetail(s: JSONObject) {
+        val d = detail ?: return
+        content.addView(btn("← Back") { detail = null; render() })
+        if (d.startsWith("node:")) {
+            val n = arr(s, "nodes").find { it.optString("name") == d.removePrefix("node:") } ?: run { detail = null; render(); return }
+            content.addView(nodeCard(n))
             content.addView(cardView {
-                addView(tv("${if (n.optBoolean("online")) "🟢" else "🔴"} ${n.optString("name")}", 16f, fg, true))
-                addView(tv("CPU ${(n.optDouble("cpu") * 100).toInt()}% · RAM ${gb(n.optLong("mem"))}/${gb(n.optLong("maxmem"))} GB · " +
-                    "disk ${(n.optDouble("rootfs") * 100).toInt()}% · up ${uptime(n.optLong("uptime"))}", 13f, muted))
-                addView(bar((n.optDouble("cpu") * 100).toInt()))
+                addView(tv("Node detail", 16f, fg, true))
+                addView(tv("Host ${n.optString("host")} · ${n.optString("model")}\n${n.optString("pve")} · kernel ${n.optString("kernel")}\nLoad ${n.optJSONArray("load")} · ${n.optInt("maxcpu")} cores", 13f, muted))
                 n.optString("url").takeIf { it.isNotEmpty() }?.let { u -> addView(btn("Open Proxmox") { open(u) }) }
             })
-        }
-        content.addView(section("Latest events"))
-        arr(s, "events").take(12).forEach { e ->
+            content.addView(section("Storage on ${n.optString("name")}"))
+            arr(s, "storage").filter { it.optString("node") == n.optString("name") }.forEach { st ->
+                content.addView(cardView {
+                    addView(tv(st.optString("name"), 15f, fg, true))
+                    addView(tv("${gb(st.optLong("used"))} / ${gb(st.optLong("total"))} GB · ${(st.optDouble("pct") * 100).toInt()}% · ${st.optString("status")}", 13f, muted))
+                    addView(bar((st.optDouble("pct") * 100).toInt()))
+                })
+            }
+            content.addView(section("Guests on this node"))
+            guests(s).filter { it.optString("node") == n.optString("name") }.forEach { content.addView(guestCard(it)) }
+        } else {
+            val g = guests(s).find { it.optString("key") == d.removePrefix("guest:") } ?: run { detail = null; render(); return }
+            content.addView(guestCard(g))
             content.addView(cardView {
-                addView(tv("${when (e.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "🟢" }} ${e.optString("title")}", 14f, fg))
-                e.optString("detail").takeIf { it.isNotEmpty() }?.let { addView(tv(it, 13f, muted)) }
+                addView(tv("Deep dive", 16f, fg, true))
+                addView(tv("Node ${g.optString("node")} · ${g.optString("ostype")} · up ${uptime(g.optLong("uptime"))}\n" +
+                    "Disk ${gb(g.optLong("disk"))}/${gb(g.optLong("maxdisk"))} GB · ${g.optInt("cores")} cores\n" +
+                    "Network ↓${gb(g.optLong("netin"))} GB ↑${gb(g.optLong("netout"))} GB · ping ${String.format("%.0f", g.optDouble("rtt") * 1000)} ms\n" +
+                    "Tags: ${g.optString("tags")}", 13f, muted))
+                addView(tv("RAM", 11f, muted))
+                addView(bar(if (g.optLong("maxmem") > 0) (g.optLong("mem") * 100 / g.optLong("maxmem")).toInt() else 0))
+                addView(tv("Disk", 11f, muted))
+                addView(bar(if (g.optLong("maxdisk") > 0) (g.optLong("disk") * 100 / g.optLong("maxdisk")).toInt() else 0))
             })
+            val svc = arr(s, "discovered").filter { it.optString("guest_key") == g.optString("key") || it.optString("guest") == g.optString("name") }
+            if (svc.isNotEmpty()) {
+                content.addView(section("Services on this guest"))
+                svc.forEach { sv -> content.addView(cardView {
+                    addView(tv("${sv.optString("name", sv.optString("title", "Service"))} · :${sv.optInt("port")}", 14f, fg, true))
+                    sv.optString("url").takeIf { it.isNotEmpty() }?.let { u -> addView(btn("Open service") { open(u) }) }
+                }) }
+            }
+            val ev = arr(s, "events").filter { it.optString("key") == g.optString("key") }.take(8)
+            if (ev.isNotEmpty()) {
+                content.addView(section("Recent events"))
+                ev.forEach { e -> content.addView(cardView { addView(tv("${e.optString("title")} — ${e.optString("detail")}", 13f, muted)) }) }
+            }
         }
     }
 
@@ -329,6 +438,7 @@ class MainActivity : Activity() {
         row.addView(btn("Snooze alerts 24 h") { post("/snooze", JSONObject().put("key", g.optString("key")).put("hours", 24), "Snoozed 24 h") })
         g.optString("primary_ip").takeIf { it.isNotEmpty() }?.let { ip -> row.addView(btn("Open") { open("http://$ip") }) }
         addView(row)
+        setOnClickListener { detail = "guest:" + g.optString("key"); render() }
     }
 
     private fun renderMedia(s: JSONObject) {
@@ -436,6 +546,53 @@ class MainActivity : Activity() {
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
             addView(tv("GX6 Watch Tower v1.1.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
         })
+    }
+
+
+    // ---------- visual widgets: health ring + CPU sparkline ----------
+    inner class RingView(val pct: Int, val color: Int) : View(this@MainActivity) {
+        override fun onMeasure(w: Int, h: Int) { val sz = dp(150); setMeasuredDimension(sz, sz) }
+        override fun onDraw(c: Canvas) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(14).toFloat(); strokeCap = Paint.Cap.ROUND }
+            val rect = RectF(dp(12).toFloat(), dp(12).toFloat(), width - dp(12).toFloat(), height - dp(12).toFloat())
+            paint.color = line; c.drawArc(rect, 0f, 360f, false, paint)
+            paint.color = color; c.drawArc(rect, -90f, pct * 3.6f, false, paint)
+            val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = fg; textSize = dp(36).toFloat(); typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
+            c.drawText("$pct%", width / 2f, height / 2f + dp(6), tp)
+            tp.textSize = dp(12).toFloat(); tp.color = muted; tp.typeface = Typeface.DEFAULT
+            c.drawText("HEALTH", width / 2f, height / 2f + dp(26), tp)
+        }
+    }
+    inner class SparkView(val data: List<Float>, val color: Int) : View(this@MainActivity) {
+        override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(MeasureSpec.getSize(w), dp(44)) }
+        override fun onDraw(c: Canvas) {
+            if (data.size < 2) return
+            val max = maxOf(data.max(), 0.05f)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeWidth = dp(2).toFloat() }
+            val path = android.graphics.Path()
+            data.forEachIndexed { i, v ->
+                val x = i * width.toFloat() / (data.size - 1)
+                val y = height - (v / max) * (height - dp(6)) - dp(3)
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            c.drawPath(path, paint)
+        }
+    }
+    private fun statTile(big: String, small: String, color: Int, onTap: () -> Unit): View {
+        val l = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            setPadding(dp(8), dp(12), dp(8), dp(12))
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(card); setStroke(1, line) }
+            layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
+            setOnClickListener { onTap() }
+        }
+        l.addView(tv(big, 20f, color, true).apply { gravity = Gravity.CENTER })
+        l.addView(tv(small, 11f, muted).apply { gravity = Gravity.CENTER })
+        return l
+    }
+    private fun tileRow(vararg tiles: View): View {
+        val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tiles.forEach { r.addView(it) }; return r
     }
 
     // ---------- helpers ----------
