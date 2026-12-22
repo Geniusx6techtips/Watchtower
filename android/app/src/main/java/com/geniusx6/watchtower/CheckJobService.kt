@@ -36,7 +36,25 @@ class CheckJobService : JobService() {
                     if (health < 85 && health < lastHealth) notify("Watch Tower health $health%", "$down guest(s) down. Tap to open.")
                     else if (down > lastDown) notify("A guest went down", "$down guest(s) stopped. Tap to see which.")
                     else if (!vpnOk && prefs.getBoolean("last_vpn_ok", true)) notify("Media VPN disconnected", "Tap Watch Tower → Media → Fix all connections.")
-                    prefs.edit().putInt("last_health", health).putInt("last_down", down)
+                    // backup stale (>8 days) + storage nearly full
+                    val now = System.currentTimeMillis() / 1000
+                    val guests = s.optJSONArray("guests")
+                    var stale = 0
+                    if (guests != null) for (i in 0 until guests.length()) {
+                        val b = guests.optJSONObject(i)?.optJSONObject("backup")
+                        val last = b?.optLong("last", 0) ?: 0
+                        if (last > 0 && now - last > 8 * 86400) stale++
+                    }
+                    if (stale > 0 && stale > prefs.getInt("last_stale", 0))
+                        notify("Backups getting old", "$stale guest(s) not backed up in 8+ days.")
+                    val stor = s.optJSONArray("storage")
+                    if (stor != null) for (i in 0 until stor.length()) {
+                        val st = stor.optJSONObject(i) ?: continue
+                        val pct = (st.optDouble("pct", 0.0) * 100).toInt()
+                        if (pct >= 90) notify("Storage ${st.optString("name")} $pct% full", "Free space soon or backups will fail.")
+                    }
+                    prefs.edit().putInt("last_stale", stale)
+                        .putInt("last_health", health).putInt("last_down", down)
                         .putBoolean("last_vpn_ok", vpnOk).apply()
                 }
             } catch (_: Exception) { /* unreachable (away / Tailscale off): stay quiet */ }

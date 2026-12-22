@@ -65,10 +65,27 @@ class MainActivity : Activity() {
         CheckJobService.schedule(this)
         buildShell()
         if (server().isEmpty()) showConnect(firstRun = true) else { render(); poll() }
+        if (prefs.getBoolean("biometric_lock", false)) biometricUnlock()
     }
 
     override fun onResume() { super.onResume(); if (server().isNotEmpty() && !polling) poll() }
     override fun onPause() { super.onPause(); polling = false; handler.removeCallbacksAndMessages(null) }
+
+    private fun biometricUnlock() {
+        try {
+            val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
+                .setTitle("Watch Tower locked")
+                .setSubtitle("Fingerprint to open — shell & power actions inside")
+                .setNegativeButton("Cancel", mainExecutor) { _, _ -> finish() }
+                .build()
+            prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
+                object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) {
+                        if (code != android.hardware.biometrics.BiometricPrompt.ERROR_NEGATIVE_BUTTON) toast("Unlock failed: $msg")
+                    }
+                })
+        } catch (e: Exception) { toast("Biometric unavailable: ${e.message}") }
+    }
 
     // ---------- shell ----------
     private fun buildShell() {
@@ -494,6 +511,60 @@ class MainActivity : Activity() {
                 })
             }
         }
+
+        // Backup centre
+        content.addView(section("🛡 Backup centre"))
+        val nowSec = System.currentTimeMillis() / 1000
+        guests(s).sortedBy { it.optJSONObject("backup")?.optLong("last", 0) ?: 0 }.forEach { g ->
+            val b = g.optJSONObject("backup")
+            val last = b?.optLong("last", 0) ?: 0
+            val ageDays = if (last > 0) (nowSec - last) / 86400 else -1
+            content.addView(cardView {
+                addView(tv("${if (ageDays in 0..7) "🟢" else "🟠"} ${g.optString("name")} — " +
+                    (if (last > 0) "${ageDays}d ago · ${b?.optString("where")} · ${gb(b?.optLong("size") ?: 0)} GB · ${b?.optInt("count")} copy(ies)" else "no backup found"), 14f, fg))
+                addView(btn("Back up now") {
+                    confirm("Back up ${g.optString("name")} now?", "Snapshot backup to your backup storage.") {
+                        post("/backup", JSONObject().put("key", g.optString("key")), "Backup started")
+                    }
+                })
+            })
+        }
+        // Docker containers
+        val containers = arr(s.optJSONObject("media") ?: JSONObject(), "containers")
+        if (containers.isNotEmpty()) {
+            content.addView(section("🐳 Docker containers"))
+            containers.forEach { c ->
+                content.addView(cardView {
+                    addView(tv("${if (c.optString("state") == "running") "🟢" else "🔴"} ${c.optString("name")} · ${c.optString("image")}", 14f, fg, true))
+                    addView(tv("${c.optString("state")} · restarts ${c.optInt("restarts")} · ${if (c.optBoolean("via_vpn")) "via VPN" else "direct"}", 12f, muted))
+                    val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+                    row.addView(btn("Restart") {
+                        confirm("Restart ${c.optString("name")}?", "") {
+                            post("/media/restart", JSONObject().put("name", c.optString("name")), "Restart sent")
+                        }
+                    })
+                    row.addView(btn("Logs") { runShell("pct exec 100 -- docker logs --tail 60 ${c.optString("name")} 2>&1 | tail -60") })
+                    addView(row)
+                })
+            }
+        }
+        // Logs + updates
+        content.addView(section("📜 Logs & updates"))
+        content.addView(cardView {
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(btn("Node errors") { runShell("journalctl -p err -n 40 --no-pager") })
+            row.addView(btn("Failed units") { runShell("systemctl --failed --no-pager") })
+            addView(row)
+            val row2 = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            row2.addView(btn("Check updates") { runShell("apt-get update -qq && apt list --upgradable 2>/dev/null | head -30") })
+            row2.addView(btn("Install updates") {
+                confirm("Install Proxmox updates?", "Runs in background on $pveNode. Check progress with the log button. A reboot may be needed after.") {
+                    runShell("nohup sh -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get -y dist-upgrade' > /root/wt-upgrade.log 2>&1 & echo started")
+                }
+            })
+            addView(row2)
+            addView(btn("Update progress log") { runShell("tail -40 /root/wt-upgrade.log") })
+        })
         // Shell — always visible
         content.addView(section("⌨ Shell on $pveNode (root)"))
         content.addView(cardView {
@@ -692,10 +763,14 @@ class MainActivity : Activity() {
                     .setPositiveButton("Save") { _, _ -> prefs.edit().putString("pin", input.text.toString()).apply(); toast("PIN saved on this phone") }
                     .setNegativeButton("Cancel", null).show()
             })
+            addView(btn(if (prefs.getBoolean("biometric_lock", false)) "🔓 Turn fingerprint lock OFF" else "🔒 Turn fingerprint lock ON") {
+                prefs.edit().putBoolean("biometric_lock", !prefs.getBoolean("biometric_lock", false)).apply(); render()
+            })
+            addView(tv("Home-screen widget: long-press home screen → Widgets → Watch Tower (health %, guests, VPN).", 12f, muted))
             addView(btn("Open web dashboard") { open(server() + "/wt/") })
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Watch Tower v1.1.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
+            addView(tv("GX6 Watch Tower v2.2.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
         })
     }
 

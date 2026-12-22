@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:padding="14dp" android:background="#0B0E14">
+    <TextView android:id="@+id/widget_title" android:text="👁 Watch Tower"
+        android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+    <TextView android:id="@+id/widget_health" android:text="—%"
+        android:textColor="#2ECC71" android:textSize="34sp" android:textStyle="bold"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+    <TextView android:id="@+id/widget_detail" android:text="Tap to open"
+        android:textColor="#9AA4B2" android:textSize="13sp"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+</LinearLayout>
