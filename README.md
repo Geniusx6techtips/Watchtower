@@ -3,7 +3,7 @@
 A self-hosted health dashboard and auto-fix manager for a Proxmox VE homelab,
 with Home Assistant and a Docker media stack (Gluetun VPN + *arr apps).
 
-Built by Adhip Pandey · GeniusX6.
+Created by GeniusX6 (Adhip Pandey).
 
 ![Status: v1.0.0](https://img.shields.io/badge/status-v1.0.0-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
@@ -236,7 +236,7 @@ bash -n scripts/install.sh scripts/install-agents.sh scripts/uninstall.sh
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Adhip Pandey (GeniusX6).
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 GeniusX6 (Adhip Pandey).
 
 ## Screenshots
 
