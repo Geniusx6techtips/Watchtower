@@ -11,7 +11,9 @@ import android.graphics.Typeface
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -31,18 +33,23 @@ import kotlin.concurrent.thread
 
 /**
  * GX6 Watch Tower — all-in-one Android app for your Proxmox homelab.
+ * Built by GeniusX6 (Adhip Pandey). GX design system: red #E5322D
+ * (brand / primary action), green #2ECC71 (healthy / go), black surfaces.
  * Talks to your own Watch Tower server (/wt/api/state). No account, no cloud.
  * Tabs: Overview · Fleet · Media & VPN · Home · More (Discovery/Insights/Settings)
  */
 class MainActivity : Activity() {
-    private val bg = Color.parseColor("#0B0E14")
-    private val card = Color.parseColor("#151B28")
-    private val line = Color.parseColor("#26314A")
-    private val fg = Color.parseColor("#EDF2FA")
-    private val muted = Color.parseColor("#93A4C0")
-    private val accent = Color.parseColor("#E5322D")
-    private val green = Color.parseColor("#2ECC71")
-    private val amber = Color.parseColor("#F5A623")
+    // GX design tokens — GeniusX6 (Adhip Pandey)
+    private val bg = Color.parseColor("#050505")        // GX black
+    private val card = Color.parseColor("#12161C")      // raised surface
+    private val surface = Color.parseColor("#1A2029")   // secondary button / tile
+    private val line = Color.parseColor("#2A3342")
+    private val fg = Color.parseColor("#F2F5F3")
+    private val muted = Color.parseColor("#AEB8B2")     // AA on GX black
+    private val accent = Color.parseColor("#E5322D")    // GX red
+    private val accentDark = Color.parseColor("#B71C1C")
+    private val green = Color.parseColor("#2ECC71")     // GX green
+    private val amber = Color.parseColor("#F5A623")     // warnings only
     private val prefs by lazy { getSharedPreferences("watchtower", MODE_PRIVATE) }
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var content: LinearLayout
@@ -54,6 +61,7 @@ class MainActivity : Activity() {
     private var pveData: JSONObject? = null
     private var shellOut: String = ""  // "node:<name>" or "guest:<key>"
     private var polling = false
+    private var animateNext = true  // fade/slide on tab change only, never on the 10s poll
 
     private fun server(): String = prefs.getString("server", "")!!.trimEnd('/')
     private fun api(path: String) = server() + "/wt/api" + path
@@ -94,9 +102,13 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(6))
         }
-        header.addView(tv("👁  Watch Tower", 22f, fg, true))
+        header.addView(EyeView())
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
+        titles.addView(tv("WATCH TOWER", 20f, fg, true).apply { letterSpacing = 0.12f })
+        titles.addView(tv("GX6 · by GeniusX6 (Adhip Pandey)", 11f, green, true).apply { letterSpacing = 0.08f })
+        header.addView(titles)
         header.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
-        header.addView(btn("↻ Refresh") { poll(once = true) })
+        header.addView(btn("↻ Refresh") { poll(once = true) }.apply { contentDescription = "Refresh now" })
         root.addView(header)
         statusLine = tv(if (server().isEmpty()) "Not connected yet" else server(), 12f, muted)
         statusLine.setPadding(dp(16), 0, dp(16), dp(8)); root.addView(statusLine)
@@ -104,14 +116,27 @@ class MainActivity : Activity() {
         content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(20)) }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        val tabs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(card) }
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(card)
+            setPadding(dp(8), dp(8), dp(8), dp(10)); elevation = dp(8).toFloat()
+        }
         for ((id, label) in listOf("overview" to "Overview", "fleet" to "Fleet", "media" to "Media", "home" to "Home", "more" to "More")) {
+            val selected = tab == id
             val b = TextView(this).apply {
-                this.text = label; textSize = 13f; gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(14))
-                setTextColor(if (tab == id) accent else muted)
-                setOnClickListener { tab = id; detail = null; buildShell(); render() }
+                this.text = label; textSize = 13f; gravity = Gravity.CENTER
+                minHeight = dp(48); setPadding(dp(2), dp(12), dp(2), dp(12))
+                typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(if (selected) Color.WHITE else muted)
+                contentDescription = "$label tab" + if (selected) ", selected" else ""
+                isSelected = selected
+                background = ripple(GradientDrawable().apply {
+                    cornerRadius = dp(999).toFloat()
+                    if (selected) { orientation = GradientDrawable.Orientation.LEFT_RIGHT; setColors(intArrayOf(accent, accentDark)) }
+                    else setColor(Color.TRANSPARENT)
+                }, if (selected) Color.WHITE else green)
+                setOnClickListener { if (tab != id) { tab = id; detail = null; animateNext = true; buildShell(); render() } }
             }
-            tabs.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
+            tabs.addView(b, LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(2), 0, dp(2), 0) })
         }
         root.addView(tabs)
         setContentView(root)
@@ -177,8 +202,11 @@ class MainActivity : Activity() {
                 "   Away from home: your Tailscale address, e.g. http://100.x.x.x:8123\n" +
                 "3. Tap Test & connect. That's it — no account, nothing leaves your network.", 14f, muted))
             val input = EditText(this@MainActivity).apply {
-                hint = "http://192.168.1.50:8123"; setText(server().ifEmpty { "http://" })
+                hint = "http://<server-ip>:8123"; setText(server().ifEmpty { "http://" })
                 setTextColor(fg); setHintTextColor(muted); inputType = InputType.TYPE_TEXT_VARIATION_URI
+                contentDescription = "Watch Tower server address"
+                minHeight = dp(52); setPadding(dp(14), dp(12), dp(14), dp(12))
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(bg); setStroke(dp(1), line) }
             }
             addView(input)
             addView(btn("Test & connect", primary = true) {
@@ -262,17 +290,43 @@ class MainActivity : Activity() {
             "home" -> renderHome(s)
             else -> renderMore(s)
         }
+        if (animateNext) {  // gentle stagger on navigation; poll re-renders stay still
+            animateNext = false
+            for (i in 0 until minOf(content.childCount, 8)) {
+                val v = content.getChildAt(i)
+                v.alpha = 0f; v.translationY = dp(14).toFloat()
+                v.animate().alpha(1f).translationY(0f).setDuration(260).setStartDelay(i * 35L).start()
+            }
+        }
     }
 
-    private fun renderLoading() { content.removeAllViews(); content.addView(tv("Loading your homelab…", 16f, muted)) }
+    private fun renderLoading() {
+        content.removeAllViews()
+        content.addView(cardView {
+            gravity = Gravity.CENTER_HORIZONTAL
+            addView(EyeView(dp(64)))
+            addView(ProgressBar(this@MainActivity).apply {
+                isIndeterminate = true
+                indeterminateTintList = ColorStateList.valueOf(green)
+                contentDescription = "Loading"
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { setMargins(0, dp(10), 0, dp(6)) }
+            })
+            addView(tv("Loading your homelab…", 16f, fg, true).apply { gravity = Gravity.CENTER })
+            addView(tv("Contacting ${server()}", 13f, muted).apply { gravity = Gravity.CENTER })
+        })
+    }
+    private fun emptyCard(title: String, body: String) = cardView {
+        addView(tv(title, 15f, fg, true))
+        addView(tv(body, 13f, muted))
+    }
     private fun renderError(msg: String) {
         content.removeAllViews()
         content.addView(cardView {
-            addView(tv("Can't reach Watch Tower", 18f, accent, true))
+            addView(tv("⚠ Can't reach Watch Tower", 18f, accent, true))
             addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), server address right, Watch Tower LXC running.", 14f, muted))
+            addView(btn("Retry", primary = true) { poll(once = true) })
             addView(btn("Change server address") { showConnect() })
             addView(btn("📦 Proxmox install guide") { showInstallGuide() })
-            addView(btn("Retry", primary = true) { poll(once = true) })
         })
     }
 
@@ -307,6 +361,7 @@ class MainActivity : Activity() {
         ))
         // nodes visual — tap for deep dive
         content.addView(section("Nodes — tap to deep-dive"))
+        if (arr(s, "nodes").isEmpty()) content.addView(emptyCard("No nodes yet", "Proxmox nodes appear here once Watch Tower can reach them. Check the server setup in More."))
         arr(s, "nodes").forEach { n -> content.addView(nodeCard(n)) }
         // guests grid — tap tile for deep dive
         content.addView(section("Guests — tap to deep-dive"))
@@ -347,19 +402,22 @@ class MainActivity : Activity() {
                 addView(SparkView((0 until hist.length()).map { hist.optDouble(it).toFloat() }, accent))
             }
         } else addView(tv("Not answering — guests on this node are unreachable.", 13f, accent))
-        setOnClickListener { detail = "node:" + n.optString("name"); render() }
+        contentDescription = "Node ${n.optString("name")}, ${if (online) "online" else "offline"}. Tap for detail"
+        setOnClickListener { detail = "node:" + n.optString("name"); animateNext = true; render() }
     }
 
     private fun guestTile(g: JSONObject): View {
         val running = g.optString("status") == "running"
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat(); setColor(card)
+            elevation = dp(3).toFloat(); minimumHeight = dp(88)
+            background = ripple(GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat(); setColor(card)
                 setStroke(dp(2), if (running) green else accent)
-            }
+            }, if (running) green else accent)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
-            setOnClickListener { detail = "guest:" + g.optString("key"); render() }
+            contentDescription = "Guest ${g.optString("name")}, ${g.optString("status")}. Tap for detail"
+            setOnClickListener { detail = "guest:" + g.optString("key"); animateNext = true; render() }
         }
         l.addView(tv("${if (running) "🟢" else "🔴"} ${g.optString("name")}", 15f, fg, true))
         l.addView(tv("${g.optString("type").uppercase()} ${g.optInt("vmid")} · ${g.optString("primary_ip")}", 12f, muted))
@@ -461,7 +519,7 @@ class MainActivity : Activity() {
             content.addView(cardView { addView(tv("Loading discs, storage, tasks, updates…", 14f, muted)) })
             loadPve()
         } else if (d.has("error")) {
-            content.addView(cardView { addView(tv("⚠ ${d.optString("error")}\nServer update needed: re-run the one-command installer on Proxmox, or ask Muse to deploy it.", 14f, amber)) })
+            content.addView(cardView { addView(tv("⚠ ${d.optString("error")}\nServer update needed: re-run the one-command installer on Proxmox, or re-deploy it.", 14f, amber)) })
         } else {
             val ver = d.optJSONObject("version")
             content.addView(cardView {
@@ -623,6 +681,7 @@ class MainActivity : Activity() {
 
     private fun renderFleet(s: JSONObject) {
         content.addView(section("Guests — VMs & LXCs (${guests(s).size})"))
+        if (guests(s).isEmpty()) content.addView(emptyCard("No guests found", "VMs and LXCs from your Proxmox nodes will be listed here."))
         guests(s).sortedByDescending { it.optString("status") == "running" }.forEach { content.addView(guestCard(it)) }
         content.addView(section("Storage"))
         arr(s, "storage").forEach { st ->
@@ -660,7 +719,8 @@ class MainActivity : Activity() {
         row.addView(btn("Snooze alerts 24 h") { post("/snooze", JSONObject().put("key", g.optString("key")).put("hours", 24), "Snoozed 24 h") })
         g.optString("primary_ip").takeIf { it.isNotEmpty() }?.let { ip -> row.addView(btn("Open") { open("http://$ip") }) }
         addView(row)
-        setOnClickListener { detail = "guest:" + g.optString("key"); render() }
+        contentDescription = "Guest ${g.optString("name")}, ${g.optString("status")}. Tap for detail"
+        setOnClickListener { detail = "guest:" + g.optString("key"); animateNext = true; render() }
     }
 
     private fun renderMedia(s: JSONObject) {
@@ -681,6 +741,7 @@ class MainActivity : Activity() {
             m.optJSONObject("job")?.let { j -> addView(tv("Job: ${j.optString("kind")} — ${j.optString("state")}", 13f, amber)) }
         })
         content.addView(section("Media containers"))
+        if (arr(m, "containers").isEmpty()) content.addView(emptyCard("No media containers", "Connect the media agent (dashboard → Insights → Setup) and your Docker containers will appear here."))
         arr(m, "containers").forEach { c ->
             content.addView(cardView {
                 val name = c.optString("name")
@@ -729,12 +790,14 @@ class MainActivity : Activity() {
 
     private fun renderMore(s: JSONObject) {
         content.addView(section("Insights"))
+        if (arr(s, "insights").isEmpty()) content.addView(emptyCard("All clear", "No insights right now — Watch Tower will flag anything that needs attention here."))
         arr(s, "insights").forEach { i ->
             content.addView(cardView { addView(tv("${when (i.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "💡" }} ${i.optString("text")}", 14f, fg)) })
         }
         val disc = arr(s, "discovered")
         content.addView(section("Discovery (${disc.size} services)"))
         content.addView(btn("Scan now", primary = true) { post("/discovery/rescan", JSONObject(), "Scan started") })
+        if (disc.isEmpty()) content.addView(emptyCard("Nothing discovered yet", "Tap Scan now and services on your guests will be found automatically."))
         disc.take(40).forEach { d ->
             content.addView(cardView {
                 val key = d.optString("key", "${d.optString("guest_key")}|${d.optInt("port")}")
@@ -770,13 +833,32 @@ class MainActivity : Activity() {
             addView(btn("Open web dashboard") { open(server() + "/wt/") })
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Watch Tower v2.2.0 · Built by Adhip Pandey · GeniusX6", 12f, muted))
+            addView(tv("GX6 Watch Tower v2.3.0 · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
         })
     }
 
 
-    // ---------- visual widgets: health ring + CPU sparkline ----------
+    // ---------- visual widgets: GX eye logo, health ring, CPU sparkline ----------
+    /** WatchTower eye logo: white eye, GX-red iris, black pupil, green glint. */
+    inner class EyeView(private val size: Int = dp(44)) : View(this@MainActivity) {
+        init { contentDescription = "Watch Tower eye logo" }
+        override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(size, size)
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            val eye = android.graphics.Path().apply {
+                moveTo(w * 0.04f, h * 0.5f)
+                cubicTo(w * 0.28f, h * 0.12f, w * 0.72f, h * 0.12f, w * 0.96f, h * 0.5f)
+                cubicTo(w * 0.72f, h * 0.88f, w * 0.28f, h * 0.88f, w * 0.04f, h * 0.5f)
+                close()
+            }
+            c.drawPath(eye, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE })
+            c.drawCircle(w / 2, h / 2, w * 0.21f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent })
+            c.drawCircle(w / 2, h / 2, w * 0.105f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = bg })
+            c.drawCircle(w * 0.56f, h * 0.42f, w * 0.035f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = green })
+        }
+    }
     inner class RingView(val pct: Int, val color: Int) : View(this@MainActivity) {
+        init { contentDescription = "Health $pct percent" }
         override fun onMeasure(w: Int, h: Int) { val sz = dp(150); setMeasuredDimension(sz, sz) }
         override fun onDraw(c: Canvas) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp(14).toFloat(); strokeCap = Paint.Cap.ROUND }
@@ -801,6 +883,13 @@ class MainActivity : Activity() {
                 val y = height - (v / max) * (height - dp(6)) - dp(3)
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
+            val fill = android.graphics.Path(path).apply {
+                lineTo(width.toFloat(), height.toFloat()); lineTo(0f, height.toFloat()); close()
+            }
+            c.drawPath(fill, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color; alpha = 36; style = Paint.Style.FILL
+            })
+            paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
             c.drawPath(path, paint)
         }
     }
@@ -808,7 +897,9 @@ class MainActivity : Activity() {
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(12), dp(8), dp(12))
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(card); setStroke(1, line) }
+            elevation = dp(3).toFloat(); minimumHeight = dp(76)
+            contentDescription = "$big, $small. Tap to open"
+            background = ripple(GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(card); setStroke(dp(1), line) }, green)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
             setOnClickListener { onTap() }
         }
@@ -832,37 +923,53 @@ class MainActivity : Activity() {
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun tv(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
         text = t; textSize = size; setTextColor(color); setPadding(0, dp(3), 0, dp(3))
+        setLineSpacing(0f, 1.18f)
         if (bold) typeface = Typeface.DEFAULT_BOLD
+    }
+    private fun ripple(base: GradientDrawable, tint: Int): RippleDrawable {
+        val mask = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.WHITE) }
+        return RippleDrawable(ColorStateList.valueOf(Color.argb(70, Color.red(tint), Color.green(tint), Color.blue(tint))), base, mask)
     }
     private fun btn(label: String, primary: Boolean = false, onClick: () -> Unit) = Button(this).apply {
         text = label; isAllCaps = false; textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        minHeight = dp(48); minimumHeight = dp(48)
+        setPadding(dp(16), dp(10), dp(16), dp(10))
+        contentDescription = label
         setTextColor(if (primary) Color.WHITE else fg)
-        background = GradientDrawable().apply {
-            cornerRadius = dp(10).toFloat(); setColor(if (primary) accent else line)
-        }
+        elevation = if (primary) dp(4).toFloat() else 0f
+        background = ripple(GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            if (primary) { orientation = GradientDrawable.Orientation.LEFT_RIGHT; setColors(intArrayOf(accent, accentDark)) }
+            else { setColor(surface); setStroke(dp(1), line) }
+        }, if (primary) Color.WHITE else green)
         val lp = LinearLayout.LayoutParams(-2, -2); lp.setMargins(0, dp(6), dp(8), dp(2)); layoutParams = lp
         setOnClickListener { onClick() }
     }
     private fun bar(pct: Int): View {
         val outer = FrameLayout(this).apply {
-            background = GradientDrawable().apply { cornerRadius = dp(6).toFloat(); setColor(line) }
-            layoutParams = LinearLayout.LayoutParams(-1, dp(10)).apply { setMargins(0, dp(6), 0, dp(6)) }
+            contentDescription = "$pct percent used"
+            background = GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(line) }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(8)).apply { setMargins(0, dp(6), 0, dp(6)) }
         }
         outer.addView(View(this).apply {
             background = GradientDrawable().apply {
-                cornerRadius = dp(6).toFloat()
+                cornerRadius = dp(999).toFloat()
                 setColor(if (pct >= 90) accent else if (pct >= 75) amber else green)
             }
             layoutParams = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.82 * pct.coerceIn(0, 100) / 100).toInt(), -1)
         })
         return outer
     }
-    private fun section(t: String) = tv(t, 17f, fg, true).apply { setPadding(0, dp(16), 0, dp(6)) }
+    private fun section(t: String) = tv(t.uppercase(), 13f, muted, true).apply {
+        letterSpacing = 0.14f; setPadding(dp(2), dp(20), 0, dp(8))
+    }
     private fun cardView(build: LinearLayout.() -> Unit): View {
         val l = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(10), dp(14), dp(12))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16))
+            elevation = dp(3).toFloat()
             background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat(); setColor(card); setStroke(1, line)
+                cornerRadius = dp(18).toFloat(); setColor(card); setStroke(dp(1), line)
             }
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) }
         }

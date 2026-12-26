@@ -9,3 +9,4 @@ android/app/build/
 android/.gradle/
 android/local.properties
 __pycache__/
+android/release-keystore/

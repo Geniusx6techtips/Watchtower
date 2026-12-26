@@ -7,7 +7,8 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <application
         android:label="Watch Tower"
-        android:icon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.WatchTower"
         android:usesCleartextTraffic="true"
         android:allowBackup="true">

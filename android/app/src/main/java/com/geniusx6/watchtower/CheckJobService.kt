@@ -70,7 +70,8 @@ class CheckJobService : JobService() {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         nm.notify(title.hashCode(), android.app.Notification.Builder(this, "alerts")
-            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setSmallIcon(R.drawable.ic_stat_eye)
+            .setColor(0xFFE5322D.toInt())
             .setContentTitle(title).setContentText(body).setContentIntent(pi).setAutoCancel(true).build())
     }
 

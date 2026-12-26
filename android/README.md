@@ -1,6 +1,7 @@
 # Watch Tower Android app
 
 Native Kotlin, no third-party dependencies, no account, no cloud.
+Built by GeniusX6 (Adhip Pandey) — GX design system: red/green/black, WatchTower eye logo.
 Connects to your own Watch Tower server (`/wt/api/state`).
 
 **Tabs:** Overview (health, down list, nodes, events, Fix-all) ·
@@ -17,8 +18,9 @@ Install `app-debug.apk` on your phone (allow install from your browser/files app
 
 ## Build yourself
 ```bash
-cd android && gradle assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+cd android && ./build-apk.sh   # no Gradle needed; JDK 17 + Kotlin + Android SDK 34
+# APK: app/build/outputs/apk/debug/app-debug.apk (+ release-signed APK if release-keystore/ exists, see SIGNING.md)
+# or: gradle assembleDebug
 ```
 Or open `android/` in Android Studio and press Run.
 
