@@ -59,9 +59,14 @@ no CDNs, no analytics, and it works offline on the LAN.
 
 - The media agent checks the VPN exit IP via `https://ipinfo.io` and
   tests internet from inside a media container with `https://example.com`.
-  Those are the only outbound calls to third parties, and only for
-  "are we on the VPN / do we have internet" checks. No telemetry,
-  no analytics, no crash reporting.
+  Those are the only outbound calls to third parties from the server,
+  and only for "are we on the VPN / do we have internet" checks.
+- The Android app (v2.4.0+) checks
+  `https://api.github.com/repos/Geniusx6techtips/Watchtower/releases/latest`
+  for app updates — at most once every 6 hours in the background, or
+  when you tap **Check for updates**. It sends no personal data (just
+  a `WatchTower/<version>` user-agent GitHub requires).
+- No telemetry, no analytics, no crash reporting.
 
 ## Install
 
@@ -87,11 +92,43 @@ for the whole homelab. First launch prompts you to connect: enter your
 Watch Tower address (home Wi-Fi `http://<lxc-ip>:8123`, or your Tailscale
 address away from home), tap **Test & connect**, done. No account, no cloud.
 
-Get the APK (direct download, always the latest build):
-**https://github.com/Geniusx6techtips/Watchtower/releases/download/apk-latest/WatchTower.apk**
-or build it yourself: `cd android && gradle assembleDebug`
-(APK in `app/build/outputs/apk/debug/`). Install it on your phone
+Get the APK from the latest versioned release (release-signed
+`watchtower-vX.Y.Z-release.apk`):
+**https://github.com/Geniusx6techtips/Watchtower/releases/latest**
+or build it yourself: `cd android && ./build-apk.sh`
+(see [`android/README.md`](android/README.md)). Install it on your phone
 (allow "install unknown apps" for your browser/files app once).
+The `apk-latest` / `WatchTower.apk` download is a CI **debug** build
+for testing only — Android will not update a debug-signed install
+with a release-signed one, so normal users should stay on the
+versioned releases.
+
+### Android app updates (v2.4.0+)
+
+From v2.4.0 the app updates itself from GitHub Releases, the same
+way as every GX6 app:
+
+- In the background it checks for a newer version at most once every
+  6 hours, after the dashboard is already up. It never blocks the
+  dashboard, shell or power actions, and stays silent unless an
+  update is found. Tapping **Later** on an update prompt stops that
+  version prompting again.
+- Any time, **More → Settings → App updates → Check for updates**
+  checks straight away, shows your current version and the result,
+  and **What's new / Changelog** shows the bundled changelog
+  (also in [`CHANGELOG.md`](CHANGELOG.md)).
+- When an update is found you see the new version and a short
+  summary of the release notes. **Download & install** downloads
+  the APK inside the app (with progress), then Android asks you to
+  tap **Install** once — sideloaded apps cannot install silently.
+  The first time, Android may also ask you to allow Watch Tower to
+  install apps ("Allow from this source"); allow it once and the
+  install continues where it left off. Updates keep your server
+  address, PIN and settings — no need to uninstall.
+- This updates the **Android app only**. Your Watch Tower
+  server/backend on Proxmox is updated separately, exactly as
+  before. Publishing a new app version is documented in
+  [`RELEASING.md`](RELEASING.md).
 
 One command installs **everything**: the Watch Tower LXC **plus all three
 manager agents** (service-manager, network-manager, service-watcher), and it

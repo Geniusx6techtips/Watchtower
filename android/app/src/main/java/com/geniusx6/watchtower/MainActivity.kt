@@ -18,12 +18,15 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.*
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -37,6 +40,8 @@ import kotlin.concurrent.thread
  * (brand / primary action), green #2ECC71 (healthy / go), black surfaces.
  * Talks to your own Watch Tower server (/wt/api/state). No account, no cloud.
  * Tabs: Overview · Fleet · Media & VPN · Home · More (Discovery/Insights/Settings)
+ * v2.4.0: in-app updater (GitHub Releases), same way as every GX6 app.
+ * It updates this Android app only — the server/backend is separate.
  */
 class MainActivity : Activity() {
     // GX design tokens — GeniusX6 (Adhip Pandey)
@@ -62,6 +67,18 @@ class MainActivity : Activity() {
     private var shellOut: String = ""  // "node:<name>" or "guest:<key>"
     private var polling = false
     private var animateNext = true  // fade/slide on tab change only, never on the 10s poll
+    // v2.4.0 updater: own thread so a check/download never queues
+    // behind (or blocks) dashboard polling, shell or power actions.
+    private val updateIo = Executors.newSingleThreadExecutor()
+    private var updateBusy = false
+    private var updateDialogShowing = false
+    private var pendingUpdatePrompt: ReleaseInfo? = null // found while fingerprint lock is up
+    private var pendingInstallFile: File? = null          // downloaded, awaiting permission
+    private var awaitingInstallPermission = false
+    private var downloadCancelled = false
+    private var updateStatusText = ""
+    private var updateStatusView: TextView? = null
+    private var updateCheckButton: Button? = null
 
     private fun server(): String = prefs.getString("server", "")!!.trimEnd('/')
     private fun api(path: String) = server() + "/wt/api" + path
@@ -74,10 +91,39 @@ class MainActivity : Activity() {
         buildShell()
         if (server().isEmpty()) showConnect(firstRun = true) else { render(); poll() }
         if (prefs.getBoolean("biometric_lock", false)) biometricUnlock()
+        // v2.4.0 updater: background check a moment after the UI is
+        // up, throttled to once per 6 hours, silent unless a newer
+        // version is found. Never blocks dashboard/shell/power.
+        handler.postDelayed({ backgroundUpdateCheck() }, 2_500)
     }
 
-    override fun onResume() { super.onResume(); if (server().isNotEmpty() && !polling) poll() }
+    override fun onResume() {
+        super.onResume()
+        if (server().isNotEmpty() && !polling) poll()
+        // Back from Android Settings after allowing installs: finish
+        // the update we already downloaded, no re-download needed.
+        if (awaitingInstallPermission) {
+            awaitingInstallPermission = false
+            val file = pendingInstallFile
+            if (file != null && canInstallPackages()) {
+                pendingInstallFile = null
+                handler.postDelayed({ launchInstaller(file) }, 400)
+            } else if (file != null) {
+                setUpdateStatus(
+                    "Update downloaded, but Android still needs your OK to let " +
+                        "Watch Tower install it. Tap \u201cCheck for updates\u201d and try again " +
+                        "when you're ready."
+                )
+                toast("Install not allowed yet, so the update was not installed.")
+            }
+        }
+    }
     override fun onPause() { super.onPause(); polling = false; handler.removeCallbacksAndMessages(null) }
+    override fun onDestroy() {
+        downloadCancelled = true
+        updateIo.shutdownNow()
+        super.onDestroy()
+    }
 
     private fun biometricUnlock() {
         try {
@@ -88,6 +134,12 @@ class MainActivity : Activity() {
                 .build()
             prompt.authenticate(android.os.CancellationSignal(), mainExecutor,
                 object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) {
+                        // An update found while locked prompts only now.
+                        val release = pendingUpdatePrompt
+                        pendingUpdatePrompt = null
+                        if (release != null) handler.postDelayed({ showUpdatePrompt(release) }, 600)
+                    }
                     override fun onAuthenticationError(code: Int, msg: CharSequence?) {
                         if (code != 13) toast("Unlock failed: $msg")  // 13 = negative button pressed
                     }
@@ -240,6 +292,8 @@ class MainActivity : Activity() {
             addView(tv("The installer creates its own LXC, asks for your Proxmox / Home Assistant tokens " +
                 "(or skip and use the setup guide in the dashboard), and prints the address to enter above.", 13f, muted))
         })
+        content.addView(section("App updates"))
+        content.addView(updateCard())
     }
 
 
@@ -833,10 +887,354 @@ class MainActivity : Activity() {
             addView(btn("Open web dashboard") { open(server() + "/wt/") })
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Watch Tower v2.3.0 · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
+            addView(tv("GX6 Watch Tower v${currentVersion()} · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
         })
+        content.addView(section("App updates"))
+        content.addView(updateCard())
     }
 
+
+    // ---------- in-app updater (v2.4.0) ----------
+    // Same design as GX6 Find: background check on launch (throttled,
+    // silent unless newer), manual check in Settings, prompt with
+    // version + changelog summary, in-app download with progress,
+    // then Android's installer. Updates this Android app only; the
+    // Watch Tower server/backend is updated separately.
+
+    private fun currentVersion(): String = try {
+        @Suppress("DEPRECATION")
+        packageManager.getPackageInfo(packageName, 0).versionName
+            ?.takeIf { it.isNotBlank() } ?: FALLBACK_VERSION
+    } catch (e: Exception) {
+        FALLBACK_VERSION
+    }
+
+    private fun setUpdateStatus(text: String) {
+        updateStatusText = text
+        updateStatusView?.apply {
+            this.text = text
+            visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        }
+    }
+
+    /** Settings / connect-screen card: current version, manual check,
+     *  What's new. Rebuilt on every render (incl. the 10s poll), so
+     *  status text and busy state are kept in fields, not the views. */
+    private fun updateCard(): View = cardView {
+        addView(tv("Watch Tower ${currentVersion()}", 16f, fg, true))
+        addView(tv("Watch Tower checks GitHub for a newer Android app in the " +
+            "background (at most once every 6 hours) and only speaks up when one " +
+            "is found. Updates download inside the app; Android then asks you to " +
+            "tap Install once — sideloaded apps can't install silently, and " +
+            "that's a good thing. This updates the app only; your Watch Tower " +
+            "server/backend is updated separately.", 13f, muted))
+        val status = tv(updateStatusText, 14f, fg).apply {
+            setPadding(0, dp(8), 0, dp(3))
+            visibility = if (updateStatusText.isBlank()) View.GONE else View.VISIBLE
+        }
+        updateStatusView = status
+        addView(status)
+        val check = btn("Check for updates", primary = true) { manualUpdateCheck() }
+        check.isEnabled = !updateBusy
+        updateCheckButton = check
+        addView(check)
+        addView(btn("What's new / Changelog") { showChangelog() })
+    }
+
+    private fun showChangelog() {
+        if (isFinishing || isDestroyed) return
+        val scroll = ScrollView(this)
+        scroll.addView(tv(Changelog.TEXT, 14f, fg).apply {
+            setPadding(dp(22), dp(10), dp(22), dp(6))
+        })
+        AlertDialog.Builder(this)
+            .setTitle("What's new — Watch Tower ${currentVersion()}")
+            .setView(scroll)
+            .setPositiveButton("Close", null)
+            .show()
+    }
+
+    // Background check on launch: throttled to once per 6 hours,
+    // completely silent unless a newer version is found. Starts after
+    // the UI is up and runs on its own thread, so it never delays or
+    // blocks the dashboard, shell or power actions.
+    private fun backgroundUpdateCheck() {
+        if (updateBusy || updateDialogShowing) return
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("last_update_check_ms", 0L) < UPDATE_CHECK_INTERVAL_MS) return
+        updateBusy = true
+        updateIo.execute {
+            val result = Updater.checkLatest(currentVersion())
+            handler.post {
+                updateBusy = false
+                if (isFinishing || isDestroyed) return@post
+                when (result) {
+                    is UpdateCheck.Ok -> {
+                        prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
+                        val release = result.release
+                        if (UpdateLogic.isNewer(release.version, currentVersion()) &&
+                            release.apk != null &&
+                            release.version != prefs.getString("dismissed_update_version", "")
+                        ) {
+                            // Don't fight the fingerprint lock: hold the
+                            // prompt until unlock succeeds.
+                            if (prefs.getBoolean("biometric_lock", false)) pendingUpdatePrompt = release
+                            else showUpdatePrompt(release)
+                        }
+                    }
+                    is UpdateCheck.Err -> {
+                        // Silent in the background. Rate-limiting still
+                        // stamps the throttle so we back off properly.
+                        if (result.rateLimited) {
+                            prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Manual check: bypasses the 6-hour throttle and the "Later"
+    // dismissal, and always reports a result.
+    private fun manualUpdateCheck() {
+        if (updateBusy) return
+        updateBusy = true
+        updateCheckButton?.isEnabled = false
+        setUpdateStatus("Checking for updates…")
+        updateIo.execute {
+            val result = Updater.checkLatest(currentVersion())
+            handler.post {
+                updateBusy = false
+                updateCheckButton?.isEnabled = true
+                if (isFinishing || isDestroyed) return@post
+                when (result) {
+                    is UpdateCheck.Ok -> {
+                        prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
+                        val release = result.release
+                        when {
+                            !UpdateLogic.isNewer(release.version, currentVersion()) ->
+                                setUpdateStatus(
+                                    "You're up to date — Watch Tower ${currentVersion()} " +
+                                        "is the latest version."
+                                )
+                            release.apk == null -> setUpdateStatus(
+                                "Watch Tower ${release.version} is out, but no Android APK " +
+                                    "was attached to the release yet. Try again later, or " +
+                                    "download it from GitHub Releases."
+                            )
+                            else -> {
+                                setUpdateStatus(
+                                    "Update available: Watch Tower ${release.version} " +
+                                        "(you have ${currentVersion()})."
+                                )
+                                showUpdatePrompt(release)
+                            }
+                        }
+                    }
+                    is UpdateCheck.Err -> {
+                        if (result.rateLimited) {
+                            prefs.edit().putLong("last_update_check_ms", System.currentTimeMillis()).apply()
+                        }
+                        setUpdateStatus(result.message)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showUpdatePrompt(release: ReleaseInfo) {
+        if (isFinishing || isDestroyed || updateDialogShowing || updateBusy) return
+        val notes = UpdateLogic.notesSummary(release.notes)
+        val message = buildString {
+            append("You have Watch Tower ${currentVersion()}. ")
+            append("Version ${release.version} is available.")
+            if (notes.isNotBlank()) append("\n\n").append(notes)
+            append(
+                "\n\nThe update downloads inside the app, then Android asks " +
+                    "you to tap Install once — sideloaded apps can't install " +
+                    "silently. Your server address, PIN and settings are kept."
+            )
+        }
+        updateDialogShowing = true
+        AlertDialog.Builder(this)
+            .setTitle("Update available — Watch Tower ${release.version}")
+            .setMessage(message)
+            .setPositiveButton("Download & install") { _, _ -> downloadAndInstall(release) }
+            .setNegativeButton("Later") { _, _ ->
+                prefs.edit().putString("dismissed_update_version", release.version).apply()
+                setUpdateStatus(
+                    "Watch Tower ${release.version} is available whenever you're " +
+                        "ready — tap “Check for updates” to get it."
+                )
+            }
+            .setOnDismissListener { updateDialogShowing = false }
+            .show()
+    }
+
+    private fun downloadAndInstall(release: ReleaseInfo) {
+        val asset = release.apk ?: return
+        if (updateBusy) return
+        updateBusy = true
+        downloadCancelled = false
+        updateCheckButton?.isEnabled = false
+
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = ColorStateList.valueOf(green)
+            layoutParams = LinearLayout.LayoutParams(-1, dp(8))
+        }
+        val pctLabel = tv("Starting download…", 14f, muted).apply {
+            setPadding(0, dp(10), 0, dp(3))
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(16), dp(24), dp(4))
+            addView(bar)
+            addView(pctLabel)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Downloading Watch Tower ${release.version}")
+            .setView(box)
+            .setCancelable(false)
+            .setNegativeButton("Cancel") { _, _ -> downloadCancelled = true }
+            .create()
+        dialog.show()
+        setUpdateStatus("Downloading Watch Tower ${release.version}…")
+
+        // Basename only, whatever the release asset is called.
+        val safeName = asset.name.substringAfterLast('/').substringAfterLast('\\')
+            .ifBlank { "watchtower-v${release.version}-release.apk" }
+        val dest = File(File(cacheDir, "updates"), safeName)
+        updateIo.execute {
+            val file = Updater.downloadApk(
+                asset, dest,
+                isCancelled = { downloadCancelled },
+                onProgress = { pct ->
+                    handler.post {
+                        if (pct < 0) {
+                            bar.isIndeterminate = true
+                            pctLabel.text = "Downloading…"
+                        } else {
+                            bar.isIndeterminate = false
+                            bar.progress = pct
+                            pctLabel.text = "Downloading… $pct%"
+                        }
+                    }
+                }
+            )
+            handler.post {
+                try { dialog.dismiss() } catch (e: Exception) { }
+                updateBusy = false
+                updateCheckButton?.isEnabled = true
+                if (isFinishing || isDestroyed) return@post
+                when {
+                    downloadCancelled -> setUpdateStatus(
+                        "Download cancelled. You're still on Watch Tower " +
+                            "${currentVersion()} — tap “Check for updates” any " +
+                            "time to try again."
+                    )
+                    file == null -> {
+                        setUpdateStatus(
+                            "The update download didn't finish. Check your " +
+                                "internet connection and tap “Check for updates” " +
+                                "to try again."
+                        )
+                        toast("Update download failed. Nothing was installed.")
+                    }
+                    canInstallPackages() -> {
+                        setUpdateStatus(
+                            "Downloaded Watch Tower ${release.version}. Android's " +
+                                "installer is open — tap Install to finish updating."
+                        )
+                        launchInstaller(file)
+                    }
+                    else -> {
+                        // Downloaded already, so after the user allows
+                        // installs in Settings we resume straight to the
+                        // installer — no second download.
+                        pendingInstallFile = file
+                        setUpdateStatus(
+                            "Downloaded Watch Tower ${release.version}. Android " +
+                                "needs your OK before Watch Tower can install it."
+                        )
+                        showInstallPermissionDialog(release)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun canInstallPackages(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= 26) packageManager.canRequestPackageInstalls()
+        else true
+
+    private fun showInstallPermissionDialog(release: ReleaseInfo) {
+        if (isFinishing || isDestroyed) return
+        AlertDialog.Builder(this)
+            .setTitle("One Android OK needed")
+            .setMessage(
+                "Watch Tower ${release.version} is downloaded and ready. Android " +
+                    "doesn't let apps installed outside Google Play update " +
+                    "themselves until you allow it once:\n\n" +
+                    "On the next screen, turn on “Allow from this source” for " +
+                    "Watch Tower, then come back — the install will continue " +
+                    "where it left off. You can turn it off again any time in " +
+                    "Android Settings."
+            )
+            .setPositiveButton("Open Settings") { _, _ ->
+                awaitingInstallPermission = true
+                try {
+                    startActivity(
+                        Intent(
+                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            Uri.parse("package:$packageName")
+                        )
+                    )
+                } catch (e: Exception) {
+                    awaitingInstallPermission = false
+                    setUpdateStatus(
+                        "Couldn't open Android Settings from here. Open " +
+                            "Settings → Apps → Watch Tower → Install unknown apps, " +
+                            "allow it, then tap “Check for updates” again."
+                    )
+                }
+            }
+            .setNegativeButton("Not now") { _, _ ->
+                setUpdateStatus(
+                    "Watch Tower ${release.version} is downloaded but not " +
+                        "installed. Tap “Check for updates” when you're ready."
+                )
+            }
+            .show()
+    }
+
+    private fun launchInstaller(file: File) {
+        try {
+            val uri = ApkProvider.uriFor(file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // Belt and braces for installers that read the grant
+                // from ClipData instead of the intent flag.
+                clipData = ClipData.newRawUri("Watch Tower update", uri)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            setUpdateStatus(
+                "Couldn't open Android's installer. You can download the " +
+                    "update yourself from GitHub Releases instead."
+            )
+            toast("Couldn't open Android's installer.")
+        }
+    }
+
+    private companion object {
+        // Keep in step with versionName in android/build-apk.sh and
+        // android/app/build.gradle.kts (only used if PackageManager fails).
+        const val FALLBACK_VERSION = "2.4.0"
+        const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
+    }
 
     // ---------- visual widgets: GX eye logo, health ring, CPU sparkline ----------
     /** WatchTower eye logo: white eye, GX-red iris, black pupil, green glint. */

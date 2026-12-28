@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- In-app updater (v2.4.0): lets Android show its install prompt for a
+         downloaded Watch Tower update. The user still taps Install once —
+         sideloaded apps cannot install silently — and can revoke this
+         in Android Settings at any time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
         android:label="Watch Tower"
         android:icon="@mipmap/ic_launcher"
@@ -28,5 +33,13 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_health_info" />
         </receiver>
+        <!-- Serves the downloaded update APK to Android's installer.
+             Not exported; the install intent grants read access to
+             that one file only. -->
+        <provider
+            android:name=".ApkProvider"
+            android:authorities="com.geniusx6.watchtower.apkprovider"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

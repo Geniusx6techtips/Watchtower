@@ -8,13 +8,30 @@ Connects to your own Watch Tower server (`/wt/api/state`).
 Fleet (guests, storage, LAN, backup now, snooze) ·
 Media (VPN status/exit/leak check, Fix all, container restart) ·
 Home (Home Assistant status, weather, quick toggles, cameras) ·
-More (Insights, Discovery track/scan, Settings, PIN, install command).
+More (Insights, Discovery track/scan, Settings incl. App updates, PIN, install command).
 
 Background alerts every ~15 min if health drops, a guest stops, or the VPN disconnects.
 
 ## Get the APK
-GitHub → **Actions → Build Android APK → latest run → Artifacts → watch-tower-apk**.
-Install `app-debug.apk` on your phone (allow install from your browser/files app once).
+Latest versioned release (release-signed `watchtower-vX.Y.Z-release.apk`):
+**https://github.com/Geniusx6techtips/Watchtower/releases/latest**
+Install it on your phone (allow install from your browser/files app once).
+The CI `apk-latest` / `WatchTower.apk` build is debug-signed, for
+testing only — Android will not update it with a release-signed APK.
+
+## Updates (v2.4.0+)
+The app updates itself from GitHub Releases, the same way as every
+GX6 app: a silent background check on launch (at most once every
+6 hours, never blocking the dashboard, shell or power actions), and
+**More → Settings → App updates** for your current version, a manual
+**Check for updates**, and **What's new / Changelog**. An update
+prompt shows the new version and a short release-notes summary;
+**Download & install** downloads in-app, then Android asks you to
+tap Install once (the first time it may also ask you to allow Watch
+Tower to install apps — allow once, the install continues). This
+updates the Android app only; the Watch Tower server/backend is
+updated separately. See [`../CHANGELOG.md`](../CHANGELOG.md) and
+[`../RELEASING.md`](../RELEASING.md).
 
 ## Build yourself
 ```bash
