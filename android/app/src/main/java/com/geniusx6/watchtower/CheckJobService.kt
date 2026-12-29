@@ -1,3 +1,4 @@
+// GX6 Sentinel — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 package com.geniusx6.watchtower
 
 import android.app.NotificationChannel
@@ -33,9 +34,9 @@ class CheckJobService : JobService() {
                     val vpnOk = s.optJSONObject("media")?.optJSONObject("vpn")?.optBoolean("connected", true) ?: true
                     val lastHealth = prefs.getInt("last_health", 100)
                     val lastDown = prefs.getInt("last_down", 0)
-                    if (health < 85 && health < lastHealth) notify("Watch Tower health $health%", "$down guest(s) down. Tap to open.")
+                    if (health < 85 && health < lastHealth) notify("GX6 Sentinel health $health%", "$down guest(s) down. Tap to open.")
                     else if (down > lastDown) notify("A guest went down", "$down guest(s) stopped. Tap to see which.")
-                    else if (!vpnOk && prefs.getBoolean("last_vpn_ok", true)) notify("Media VPN disconnected", "Tap Watch Tower → Media → Fix all connections.")
+                    else if (!vpnOk && prefs.getBoolean("last_vpn_ok", true)) notify("Media VPN disconnected", "Tap GX6 Sentinel → Media → Fix all connections.")
                     // backup stale (>8 days) + storage nearly full
                     val now = System.currentTimeMillis() / 1000
                     val guests = s.optJSONArray("guests")
@@ -66,7 +67,7 @@ class CheckJobService : JobService() {
 
     private fun notify(title: String, body: String) {
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("alerts", "Watch Tower alerts", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel("alerts", "GX6 Sentinel alerts", NotificationManager.IMPORTANCE_HIGH))
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         nm.notify(title.hashCode(), android.app.Notification.Builder(this, "alerts")

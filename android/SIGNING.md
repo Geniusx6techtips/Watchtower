@@ -1,6 +1,6 @@
 # Android signing & Play Protect — GX6 apps
 
-Created by GeniusX6 (Adhip Pandey). Applies to GX6 Remote and WatchTower
+Created by GeniusX6 (Adhip Pandey). Applies to GX6 Remote and GX6 Sentinel
 (same process; each app gets its **own** keystore and alias).
 
 ## Why Play Protect warns
@@ -74,11 +74,11 @@ upgrade normally.
    still show Play Protect "unknown app" on first install: tap
    *More details → Install anyway* only if the checksum matches.
 
-## WatchTower
+## GX6 Sentinel
 
 Same guide, with its own separate `watchtower-release.keystore`
 (alias `watchtower`) in its own gitignored `android/release-keystore/`.
-Do not reuse the GX6 Remote key for WatchTower — one key per app
+Do not reuse the GX6 Remote key for GX6 Sentinel — one key per app
 limits damage if a key is ever compromised. `android/build-apk.sh`
 release-signs automatically when that folder is present, producing
 `watchtower-vX.Y.Z-release.apk` — the exact asset name the in-app
@@ -86,7 +86,7 @@ updater (v2.4.0+) picks from GitHub Releases (see `../RELEASING.md`).
 Never put the keystore or its password in GitHub Secrets: releases
 are built and signed locally, on purpose.
 
-WatchTower release key generated 27 Dec 2026 (local only, gitignored,
+GX6 Sentinel release key generated 27 Dec 2026 (local only, gitignored,
 `android/release-keystore/`, alias `watchtower`, RSA 4096,
 CN=GeniusX6 (Adhip Pandey)). Certificate SHA-256 fingerprint:
 `18:61:2C:EE:46:75:D3:CA:EC:55:2C:4E:7F:A3:16:97:4A:8A:B7:39:C7:CE:90:2D:73:B8:51:B2:B0:D3:17:C6`

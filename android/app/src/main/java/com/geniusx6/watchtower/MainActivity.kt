@@ -1,3 +1,4 @@
+// GX6 Sentinel — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 package com.geniusx6.watchtower
 
 import android.app.Activity
@@ -35,10 +36,10 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * GX6 Watch Tower — all-in-one Android app for your Proxmox homelab.
+ * GX6 Sentinel — all-in-one Android app for your Proxmox homelab.
  * Built by GeniusX6 (Adhip Pandey). GX design system: red #E5322D
  * (brand / primary action), green #2ECC71 (healthy / go), black surfaces.
- * Talks to your own Watch Tower server (/wt/api/state). No account, no cloud.
+ * Talks to your own GX6 Sentinel server (/wt/api/state). No account, no cloud.
  * Tabs: Overview · Fleet · Media & VPN · Home · More (Discovery/Insights/Settings)
  * v2.4.0: in-app updater (GitHub Releases), same way as every GX6 app.
  * It updates this Android app only — the server/backend is separate.
@@ -111,7 +112,7 @@ class MainActivity : Activity() {
             } else if (file != null) {
                 setUpdateStatus(
                     "Update downloaded, but Android still needs your OK to let " +
-                        "Watch Tower install it. Tap \u201cCheck for updates\u201d and try again " +
+                        "GX6 Sentinel install it. Tap \u201cCheck for updates\u201d and try again " +
                         "when you're ready."
                 )
                 toast("Install not allowed yet, so the update was not installed.")
@@ -128,7 +129,7 @@ class MainActivity : Activity() {
     private fun biometricUnlock() {
         try {
             val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("Watch Tower locked")
+                .setTitle("GX6 Sentinel locked")
                 .setSubtitle("Fingerprint to open — shell & power actions inside")
                 .setNegativeButton("Cancel", mainExecutor) { _, _ -> finish() }
                 .build()
@@ -156,8 +157,8 @@ class MainActivity : Activity() {
         }
         header.addView(EyeView())
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-        titles.addView(tv("WATCH TOWER", 20f, fg, true).apply { letterSpacing = 0.12f })
-        titles.addView(tv("GX6 · by GeniusX6 (Adhip Pandey)", 11f, green, true).apply { letterSpacing = 0.08f })
+        titles.addView(tv("GX6 SENTINEL", 20f, fg, true).apply { letterSpacing = 0.12f })
+        titles.addView(tv("by GeniusX6 (Adhip Pandey)", 11f, green, true).apply { letterSpacing = 0.08f })
         header.addView(titles)
         header.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(btn("↻ Refresh") { poll(once = true) }.apply { contentDescription = "Refresh now" })
@@ -246,17 +247,17 @@ class MainActivity : Activity() {
     private fun showConnect(firstRun: Boolean = false) {
         content.removeAllViews()
         content.addView(cardView {
-            addView(tv(if (firstRun) "Welcome to Watch Tower 👁" else "Connect to your server", 20f, fg, true))
+            addView(tv(if (firstRun) "Welcome to GX6 Sentinel 👁" else "Connect to your server", 20f, fg, true))
             addView(tv("One app for your whole Proxmox homelab: nodes, guests, media & VPN, " +
                 "Home Assistant, discovery, backups and alerts.\n\n" +
-                "1. Watch Tower must be installed on your Proxmox (one command, below).\n" +
+                "1. GX6 Sentinel must be installed on your Proxmox (one command, below).\n" +
                 "2. Enter its address — home Wi-Fi: http://<lxc-ip>:8123\n" +
                 "   Away from home: your Tailscale address, e.g. http://100.x.x.x:8123\n" +
                 "3. Tap Test & connect. That's it — no account, nothing leaves your network.", 14f, muted))
             val input = EditText(this@MainActivity).apply {
                 hint = "http://<server-ip>:8123"; setText(server().ifEmpty { "http://" })
                 setTextColor(fg); setHintTextColor(muted); inputType = InputType.TYPE_TEXT_VARIATION_URI
-                contentDescription = "Watch Tower server address"
+                contentDescription = "GX6 Sentinel server address"
                 minHeight = dp(52); setPadding(dp(14), dp(12), dp(14), dp(12))
                 background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(bg); setStroke(dp(1), line) }
             }
@@ -284,7 +285,7 @@ class MainActivity : Activity() {
                     }
                 }
             })
-            addView(tv("No Watch Tower yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
+            addView(tv("No GX6 Sentinel yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(tv(cmd, 12f, green))
             addView(btn("📦 Full install guide — what & how") { showInstallGuide() })
@@ -302,9 +303,9 @@ class MainActivity : Activity() {
         content.removeAllViews()
         val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
         content.addView(cardView {
-            addView(tv("📦 Install Watch Tower on Proxmox", 20f, fg, true))
+            addView(tv("📦 Install GX6 Sentinel on Proxmox", 20f, fg, true))
             addView(tv("WHAT one command installs — everything necessary:\n" +
-                "• Watch Tower server (its own LXC, dashboard + this app's backend)\n" +
+                "• GX6 Sentinel server (its own LXC, dashboard + this app's backend)\n" +
                 "• service-manager agent LXC — system health, updates, failed units\n" +
                 "• network-manager agent LXC — gateway/DNS/internet/VPN healing\n" +
                 "• service-watcher agent LXC — checks every discovered service\n" +
@@ -312,7 +313,7 @@ class MainActivity : Activity() {
                 "HOW — 3 steps, about 5 minutes:\n" +
                 "1. On a computer/phone browser open your Proxmox: https://<proxmox-ip>:8006 and log in as root.\n" +
                 "2. Left side: Datacenter → your node → Shell. Paste the one command below and press Enter.\n" +
-                "3. It asks only optional things (Home Assistant, media/VPN, PIN — Enter skips), shows a summary, you confirm once. It prints your Watch Tower address at the end.\n\n" +
+                "3. It asks only optional things (Home Assistant, media/VPN, PIN — Enter skips), shows a summary, you confirm once. It prints your GX6 Sentinel address at the end.\n\n" +
                 "THEN CONNECT THIS APP:\n" +
                 "• Home Wi-Fi: enter http://<printed-ip>:8123 → Test & connect.\n" +
                 "• Away from home: turn Tailscale on, use http://100.x.x.x:8123.\n\n" +
@@ -323,7 +324,7 @@ class MainActivity : Activity() {
                 "OPTIONAL EXTRAS (dashboard → Insights → Setup, Test button each):\n" +
                 "• Home Assistant: long-lived token (HA → Profile → Security).\n" +
                 "• Media/VPN: media agent on your Docker media host for Fix-all + VPN control.\n\n" +
-                "TROUBLE? App can't connect = check same Wi-Fi or Tailscale on, IP correct, port 8123, Watch Tower LXC running in Proxmox.", 14f, muted))
+                "TROUBLE? App can't connect = check same Wi-Fi or Tailscale on, IP correct, port 8123, GX6 Sentinel LXC running in Proxmox.", 14f, muted))
             addView(tv(cmd, 12f, green))
             addView(btn("Copy the one install command", primary = true) { copy(cmd); toast("Copied — paste in Proxmox: node → Shell") })
             addView(btn("I installed it — connect now") { showConnect() })
@@ -376,8 +377,8 @@ class MainActivity : Activity() {
     private fun renderError(msg: String) {
         content.removeAllViews()
         content.addView(cardView {
-            addView(tv("⚠ Can't reach Watch Tower", 18f, accent, true))
-            addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), server address right, Watch Tower LXC running.", 14f, muted))
+            addView(tv("⚠ Can't reach GX6 Sentinel", 18f, accent, true))
+            addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), server address right, GX6 Sentinel LXC running.", 14f, muted))
             addView(btn("Retry", primary = true) { poll(once = true) })
             addView(btn("Change server address") { showConnect() })
             addView(btn("📦 Proxmox install guide") { showInstallGuide() })
@@ -415,7 +416,7 @@ class MainActivity : Activity() {
         ))
         // nodes visual — tap for deep dive
         content.addView(section("Nodes — tap to deep-dive"))
-        if (arr(s, "nodes").isEmpty()) content.addView(emptyCard("No nodes yet", "Proxmox nodes appear here once Watch Tower can reach them. Check the server setup in More."))
+        if (arr(s, "nodes").isEmpty()) content.addView(emptyCard("No nodes yet", "Proxmox nodes appear here once GX6 Sentinel can reach them. Check the server setup in More."))
         arr(s, "nodes").forEach { n -> content.addView(nodeCard(n)) }
         // guests grid — tap tile for deep dive
         content.addView(section("Guests — tap to deep-dive"))
@@ -703,7 +704,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(bg); setStroke(1, line) }
                 setPadding(dp(12), dp(12), dp(12), dp(12))
             })
-            addView(tv("Shell + power actions use your Watch Tower PIN if set (More → Settings). Anyone on your LAN/Tailscale can reach this until a PIN is set.", 11f, amber))
+            addView(tv("Shell + power actions use your GX6 Sentinel PIN if set (More → Settings). Anyone on your LAN/Tailscale can reach this until a PIN is set.", 11f, amber))
         })
     }
     private fun loadPve() {
@@ -844,7 +845,7 @@ class MainActivity : Activity() {
 
     private fun renderMore(s: JSONObject) {
         content.addView(section("Insights"))
-        if (arr(s, "insights").isEmpty()) content.addView(emptyCard("All clear", "No insights right now — Watch Tower will flag anything that needs attention here."))
+        if (arr(s, "insights").isEmpty()) content.addView(emptyCard("All clear", "No insights right now — GX6 Sentinel will flag anything that needs attention here."))
         arr(s, "insights").forEach { i ->
             content.addView(cardView { addView(tv("${when (i.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "💡" }} ${i.optString("text")}", 14f, fg)) })
         }
@@ -883,11 +884,11 @@ class MainActivity : Activity() {
             addView(btn(if (prefs.getBoolean("biometric_lock", false)) "🔓 Turn fingerprint lock OFF" else "🔒 Turn fingerprint lock ON") {
                 prefs.edit().putBoolean("biometric_lock", !prefs.getBoolean("biometric_lock", false)).apply(); render()
             })
-            addView(tv("Home-screen widget: long-press home screen → Widgets → Watch Tower (health %, guests, VPN).", 12f, muted))
+            addView(tv("Home-screen widget: long-press home screen → Widgets → GX6 Sentinel (health %, guests, VPN).", 12f, muted))
             addView(btn("Open web dashboard") { open(server() + "/wt/") })
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Watch Tower v${currentVersion()} · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
+            addView(tv("GX6 Sentinel v${currentVersion()} · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
         })
         content.addView(section("App updates"))
         content.addView(updateCard())
@@ -899,7 +900,7 @@ class MainActivity : Activity() {
     // silent unless newer), manual check in Settings, prompt with
     // version + changelog summary, in-app download with progress,
     // then Android's installer. Updates this Android app only; the
-    // Watch Tower server/backend is updated separately.
+    // GX6 Sentinel server/backend is updated separately.
 
     private fun currentVersion(): String = try {
         @Suppress("DEPRECATION")
@@ -921,12 +922,12 @@ class MainActivity : Activity() {
      *  What's new. Rebuilt on every render (incl. the 10s poll), so
      *  status text and busy state are kept in fields, not the views. */
     private fun updateCard(): View = cardView {
-        addView(tv("Watch Tower ${currentVersion()}", 16f, fg, true))
-        addView(tv("Watch Tower checks GitHub for a newer Android app in the " +
+        addView(tv("GX6 Sentinel ${currentVersion()}", 16f, fg, true))
+        addView(tv("GX6 Sentinel checks GitHub for a newer Android app in the " +
             "background (at most once every 6 hours) and only speaks up when one " +
             "is found. Updates download inside the app; Android then asks you to " +
             "tap Install once — sideloaded apps can't install silently, and " +
-            "that's a good thing. This updates the app only; your Watch Tower " +
+            "that's a good thing. This updates the app only; your GX6 Sentinel " +
             "server/backend is updated separately.", 13f, muted))
         val status = tv(updateStatusText, 14f, fg).apply {
             setPadding(0, dp(8), 0, dp(3))
@@ -939,6 +940,32 @@ class MainActivity : Activity() {
         updateCheckButton = check
         addView(check)
         addView(btn("What's new / Changelog") { showChangelog() })
+        addView(btn("Open-source licences") { showLicences() })
+    }
+
+    private fun showLicences() {
+        if (isFinishing || isDestroyed) return
+        val scroll = ScrollView(this)
+        scroll.addView(tv(
+            "GX6 Sentinel by GeniusX6 (Adhip Pandey) is free and unlimited, " +
+            "licensed under the MIT licence.\n\n" +
+            "This app bundles the Kotlin standard library, Copyright (c) " +
+            "2010-2026 JetBrains s.r.o. and Kotlin Programming Language " +
+            "contributors, licensed under the Apache License, Version 2.0 " +
+            "(https://www.apache.org/licenses/LICENSE-2.0). The full licence " +
+            "text is in THIRD-PARTY-LICENSES.md in the source repository.\n\n" +
+            "GX6 Sentinel is an independent, unofficial app. It is not " +
+            "containrrr/watchtower (the Docker image updater), not 1Password " +
+            "Watchtower, or any other product named Watchtower, and is not " +
+            "affiliated with them, or with Apple, Google, Samsung, or the " +
+            "Home Assistant project. All product and company names are " +
+            "trademarks of their respective owners.",
+            14f, fg).apply { setPadding(dp(22), dp(10), dp(22), dp(6)) })
+        AlertDialog.Builder(this)
+            .setTitle("Open-source licences")
+            .setView(scroll)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun showChangelog() {
@@ -948,7 +975,7 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(10), dp(22), dp(6))
         })
         AlertDialog.Builder(this)
-            .setTitle("What's new — Watch Tower ${currentVersion()}")
+            .setTitle("What's new — GX6 Sentinel ${currentVersion()}")
             .setView(scroll)
             .setPositiveButton("Close", null)
             .show()
@@ -1014,17 +1041,17 @@ class MainActivity : Activity() {
                         when {
                             !UpdateLogic.isNewer(release.version, currentVersion()) ->
                                 setUpdateStatus(
-                                    "You're up to date — Watch Tower ${currentVersion()} " +
+                                    "You're up to date — GX6 Sentinel ${currentVersion()} " +
                                         "is the latest version."
                                 )
                             release.apk == null -> setUpdateStatus(
-                                "Watch Tower ${release.version} is out, but no Android APK " +
+                                "GX6 Sentinel ${release.version} is out, but no Android APK " +
                                     "was attached to the release yet. Try again later, or " +
                                     "download it from GitHub Releases."
                             )
                             else -> {
                                 setUpdateStatus(
-                                    "Update available: Watch Tower ${release.version} " +
+                                    "Update available: GX6 Sentinel ${release.version} " +
                                         "(you have ${currentVersion()})."
                                 )
                                 showUpdatePrompt(release)
@@ -1046,7 +1073,7 @@ class MainActivity : Activity() {
         if (isFinishing || isDestroyed || updateDialogShowing || updateBusy) return
         val notes = UpdateLogic.notesSummary(release.notes)
         val message = buildString {
-            append("You have Watch Tower ${currentVersion()}. ")
+            append("You have GX6 Sentinel ${currentVersion()}. ")
             append("Version ${release.version} is available.")
             if (notes.isNotBlank()) append("\n\n").append(notes)
             append(
@@ -1057,13 +1084,13 @@ class MainActivity : Activity() {
         }
         updateDialogShowing = true
         AlertDialog.Builder(this)
-            .setTitle("Update available — Watch Tower ${release.version}")
+            .setTitle("Update available — GX6 Sentinel ${release.version}")
             .setMessage(message)
             .setPositiveButton("Download & install") { _, _ -> downloadAndInstall(release) }
             .setNegativeButton("Later") { _, _ ->
                 prefs.edit().putString("dismissed_update_version", release.version).apply()
                 setUpdateStatus(
-                    "Watch Tower ${release.version} is available whenever you're " +
+                    "GX6 Sentinel ${release.version} is available whenever you're " +
                         "ready — tap “Check for updates” to get it."
                 )
             }
@@ -1094,13 +1121,13 @@ class MainActivity : Activity() {
             addView(pctLabel)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Downloading Watch Tower ${release.version}")
+            .setTitle("Downloading GX6 Sentinel ${release.version}")
             .setView(box)
             .setCancelable(false)
             .setNegativeButton("Cancel") { _, _ -> downloadCancelled = true }
             .create()
         dialog.show()
-        setUpdateStatus("Downloading Watch Tower ${release.version}…")
+        setUpdateStatus("Downloading GX6 Sentinel ${release.version}…")
 
         // Basename only, whatever the release asset is called.
         val safeName = asset.name.substringAfterLast('/').substringAfterLast('\\')
@@ -1130,7 +1157,7 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@post
                 when {
                     downloadCancelled -> setUpdateStatus(
-                        "Download cancelled. You're still on Watch Tower " +
+                        "Download cancelled. You're still on GX6 Sentinel " +
                             "${currentVersion()} — tap “Check for updates” any " +
                             "time to try again."
                     )
@@ -1144,7 +1171,7 @@ class MainActivity : Activity() {
                     }
                     canInstallPackages() -> {
                         setUpdateStatus(
-                            "Downloaded Watch Tower ${release.version}. Android's " +
+                            "Downloaded GX6 Sentinel ${release.version}. Android's " +
                                 "installer is open — tap Install to finish updating."
                         )
                         launchInstaller(file)
@@ -1155,8 +1182,8 @@ class MainActivity : Activity() {
                         // installer — no second download.
                         pendingInstallFile = file
                         setUpdateStatus(
-                            "Downloaded Watch Tower ${release.version}. Android " +
-                                "needs your OK before Watch Tower can install it."
+                            "Downloaded GX6 Sentinel ${release.version}. Android " +
+                                "needs your OK before GX6 Sentinel can install it."
                         )
                         showInstallPermissionDialog(release)
                     }
@@ -1174,11 +1201,11 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("One Android OK needed")
             .setMessage(
-                "Watch Tower ${release.version} is downloaded and ready. Android " +
+                "GX6 Sentinel ${release.version} is downloaded and ready. Android " +
                     "doesn't let apps installed outside Google Play update " +
                     "themselves until you allow it once:\n\n" +
                     "On the next screen, turn on “Allow from this source” for " +
-                    "Watch Tower, then come back — the install will continue " +
+                    "GX6 Sentinel, then come back — the install will continue " +
                     "where it left off. You can turn it off again any time in " +
                     "Android Settings."
             )
@@ -1195,14 +1222,14 @@ class MainActivity : Activity() {
                     awaitingInstallPermission = false
                     setUpdateStatus(
                         "Couldn't open Android Settings from here. Open " +
-                            "Settings → Apps → Watch Tower → Install unknown apps, " +
+                            "Settings → Apps → GX6 Sentinel → Install unknown apps, " +
                             "allow it, then tap “Check for updates” again."
                     )
                 }
             }
             .setNegativeButton("Not now") { _, _ ->
                 setUpdateStatus(
-                    "Watch Tower ${release.version} is downloaded but not " +
+                    "GX6 Sentinel ${release.version} is downloaded but not " +
                         "installed. Tap “Check for updates” when you're ready."
                 )
             }
@@ -1217,7 +1244,7 @@ class MainActivity : Activity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 // Belt and braces for installers that read the grant
                 // from ClipData instead of the intent flag.
-                clipData = ClipData.newRawUri("Watch Tower update", uri)
+                clipData = ClipData.newRawUri("GX6 Sentinel update", uri)
             }
             startActivity(intent)
         } catch (e: Exception) {
@@ -1237,9 +1264,9 @@ class MainActivity : Activity() {
     }
 
     // ---------- visual widgets: GX eye logo, health ring, CPU sparkline ----------
-    /** WatchTower eye logo: white eye, GX-red iris, black pupil, green glint. */
+    /** GX6 Sentinel eye logo: white eye, GX-red iris, black pupil, green glint. */
     inner class EyeView(private val size: Int = dp(44)) : View(this@MainActivity) {
-        init { contentDescription = "Watch Tower eye logo" }
+        init { contentDescription = "GX6 Sentinel eye logo" }
         override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(size, size)
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()

@@ -1,10 +1,10 @@
-// Watch Tower — in-app updater, pure logic (v2.4.0).
+// GX6 Sentinel — in-app updater, pure logic (v2.4.0).
 //
 // Version comparison, GitHub "latest release" JSON parsing, Android
 // APK asset selection and release-notes summarising. Deliberately
 // free of Android imports so it can be unit-tested on a plain JVM
 // with kotlinc; the network/download/install parts live in
-// Updater.kt. Zero dependencies — the tiny JSON parser below exists
+// Updater.kt. No third-party dependencies (Kotlin stdlib only) — the tiny JSON parser below exists
 // so this file needs neither org.json (Android-only) nor any
 // third-party library. Same design as GX6 Find's updater, so every
 // GX6 app updates the same way.
@@ -53,10 +53,10 @@ object UpdateLogic {
     fun isNewer(latest: String, current: String): Boolean =
         (compareVersions(latest, current) ?: 0) > 0
 
-    // Pick ONLY the Watch Tower Android APK. This repo's releases can
+    // Pick ONLY the GX6 Sentinel Android APK. This repo's releases can
     // carry other assets (checksums, server archives, …), so unlike a
     // single-app repo there is no "any .apk" fallback: the asset must
-    // be named like a Watch Tower APK. Preference order matches the
+    // be named like a GX6 Sentinel APK. Preference order matches the
     // existing release naming:
     //   1. watchtower-vX.Y.Z-release.apk  (versioned releases, v2.3.0+)
     //   2. WatchTower.apk                 (the CI "apk-latest" name)
@@ -126,7 +126,7 @@ object UpdateLogic {
 
 // Minimal JSON parser (objects, arrays, strings with escapes, numbers,
 // booleans, null) — just enough for the GitHub releases API, so the
-// updater stays dependency-free and JVM-testable.
+// updater needs no third-party library and stays JVM-testable.
 internal object MiniJson {
     fun parse(text: String): Any? {
         val p = Parser(text)

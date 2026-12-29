@@ -1,5 +1,5 @@
 {
-  "_comment": "Watch Tower backend config \u2014 copy to /etc/overwatch/config.json (0600, root only). Structure only: secrets live in /etc/watchtower/config.env (see config.env.example), never here. Values in config.env override this file at startup.",
+  "_comment": "GX6 Sentinel backend config \u2014 copy to /etc/overwatch/config.json (0600, root only). Structure only: secrets live in /etc/watchtower/config.env (see config.env.example), never here. Values in config.env override this file at startup.",
   "autofix": true,
   "cpu_sustain_minutes": 5,
   "hang_minutes": 5,

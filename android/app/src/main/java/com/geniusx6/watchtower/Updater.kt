@@ -1,12 +1,12 @@
-// Watch Tower — in-app updater, network + download (v2.4.0).
+// GX6 Sentinel — in-app updater, network + download (v2.4.0).
 //
-// Checks GitHub Releases for a newer Watch Tower Android app and
-// downloads the APK. Framework only (HttpURLConnection), zero
-// dependencies. The pure parsing/comparison logic is in
+// Checks GitHub Releases for a newer GX6 Sentinel Android app and
+// downloads the APK. Framework only (HttpURLConnection), no
+// third-party dependencies (Kotlin stdlib only, Apache-2.0). The pure parsing/comparison logic is in
 // UpdateLogic.kt. Installing is done by Android's own installer
 // prompt — a sideloaded app cannot install silently, so the user
 // always taps Install once. This updates the Android app only; the
-// Watch Tower server/backend is updated separately (see RELEASING.md).
+// GX6 Sentinel server/backend is updated separately (see RELEASING.md).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.watchtower
 
@@ -57,7 +57,7 @@ object Updater {
                     rateLimited = true
                 )
                 404 -> UpdateCheck.Err(
-                    "No Watch Tower release found on GitHub yet. Try again later."
+                    "No GX6 Sentinel release found on GitHub yet. Try again later."
                 )
                 else -> UpdateCheck.Err(
                     "Couldn't check for updates — GitHub answered $code. Try again later."
@@ -117,7 +117,7 @@ object Updater {
                     }
                 }
             }
-            // Sanity: a real Watch Tower APK is far bigger than this,
+            // Sanity: a real GX6 Sentinel APK is far bigger than this,
             // and when GitHub told us the size it must match exactly.
             if (done < 100_000) return null
             if (asset.sizeBytes > 0 && done != asset.sizeBytes) return null

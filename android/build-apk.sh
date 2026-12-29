@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Watch Tower — Android APK build without Gradle/Android Studio.
+# GX6 Sentinel — Android APK build without Gradle/Android Studio.
 # Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence
 # Needs: JDK 17, Kotlin compiler, Android SDK platform 34 + build-tools 34.
 # Env: JAVA_HOME, KOTLINC_HOME (or kotlinc on PATH), ANDROID_SDK_ROOT.
@@ -56,7 +56,7 @@ KS="$WORK/debug.keystore"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=GeniusX6 (Adhip Pandey), O=Watch Tower, C=AU" >/dev/null 2>&1
+    -dname "CN=GeniusX6 (Adhip Pandey), O=GX6 Sentinel, C=AU" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT/app-debug.apk" "$WORK/aligned.apk"

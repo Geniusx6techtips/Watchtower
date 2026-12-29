@@ -1,6 +1,6 @@
-// Watch Tower — serves the downloaded update APK to Android's
+// GX6 Sentinel — serves the downloaded update APK to Android's
 // installer (v2.4.0). A tiny framework ContentProvider instead of
-// AndroidX FileProvider, keeping the app at zero dependencies. Not
+// AndroidX FileProvider, keeping the app free of third-party dependencies (Kotlin stdlib only, Apache-2.0). Not
 // exported; access is granted per-intent to the installer only, and
 // only files inside the app's own cache/updates folder can ever be
 // served.

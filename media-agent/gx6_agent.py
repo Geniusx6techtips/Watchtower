@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
+# Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 """GX6 media agent - runs inside media-stack (CT 100).
 
 * Health of every Docker service, and for apps behind the VPN: is their traffic really leaving via the VPN?
 * VPN profiles (provider + credentials) stored here only (0600), never returned over the API.
 * Safe profile switch: recreate gluetun + apps, verify tunnel and every app's exit IP, roll back on failure.
 
-Only answers Watch Tower (source IP allow-list + shared token). Stdlib only.
+Only answers GX6 Sentinel (source IP allow-list + shared token). Stdlib only.
 """
 import hmac
 import json

@@ -1,4 +1,4 @@
-// Watch Tower — plain-JVM tests for the updater logic (v2.4.0).
+// GX6 Sentinel — plain-JVM tests for the updater logic (v2.4.0).
 // No JUnit, no dependencies: run with kotlinc (see RELEASING.md):
 //   kotlinc UpdateLogic.kt UpdateLogicTest.kt -include-runtime -d /tmp/wt-test.jar
 //   java -jar /tmp/wt-test.jar
@@ -28,7 +28,7 @@ fun main() {
     expect(UpdateLogic.isNewer("2.4.1", "2.4.0"), "patch bump is newer")
     expect(!UpdateLogic.isNewer("apk-latest", "2.4.0"), "unparseable latest is not newer")
 
-    // ---- APK asset selection: ONLY the Watch Tower Android APK ----
+    // ---- APK asset selection: ONLY the GX6 Sentinel Android APK ----
     val sums = ReleaseAsset("SHA256SUMS.txt", "https://example.com/SHA256SUMS.txt", 100)
     val serverZip = ReleaseAsset("watchtower-server.zip", "https://example.com/s.zip", 100)
     val otherApk = ReleaseAsset("some-other-app.apk", "https://example.com/o.apk", 100)
@@ -59,7 +59,7 @@ fun main() {
 
     // ---- GitHub latest-release JSON parsing ----
     val json = """
-        {"tag_name":"v2.4.0","name":"Watch Tower 2.4.0",
+        {"tag_name":"v2.4.0","name":"GX6 Sentinel 2.4.0",
          "body":"## What's new\n- **In-app updater**\n- Fixes",
          "draft":false,"prerelease":false,
          "assets":[
@@ -72,7 +72,7 @@ fun main() {
     val rel = UpdateLogic.parseRelease(json)
     expect(rel != null, "release JSON parses")
     expect(rel!!.tag == "v2.4.0" && rel.version == "2.4.0", "tag/version parsed")
-    expect(rel.title == "Watch Tower 2.4.0", "title parsed")
+    expect(rel.title == "GX6 Sentinel 2.4.0", "title parsed")
     expect(rel.apk?.name == "watchtower-v2.4.0-release.apk", "APK asset chosen from JSON")
     expect(rel.apk?.sizeBytes == 1234567L, "asset size parsed")
     expect(UpdateLogic.parseRelease("""{"tag_name":"apk-latest","assets":[]}""") == null,

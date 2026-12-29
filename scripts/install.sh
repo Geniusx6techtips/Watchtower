@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Watch Tower v1.0.0 — one-command Proxmox installer.
+# Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
+# GX6 Sentinel v1.0.0 — one-command Proxmox installer.
 #
 # ONE-COMMAND INSTALL (run as root on a Proxmox host):
 #   bash -c "$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)"
@@ -22,7 +23,7 @@
 #   6. Prints the LAN URL. The first-run setup guide opens in the dashboard
 #      until it is completed (re-openable from Insights any time).
 #
-# Refuses to overwrite an existing Watch Tower LXC unless --force is given.
+# Refuses to overwrite an existing GX6 Sentinel LXC unless --force is given.
 # Safe to re-run: without --force it stops before changing anything.
 #
 # Env vars (non-interactive use):
@@ -90,7 +91,7 @@ elif [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "$(dirname "${BASH_SOURCE[0]}")/../bac
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fi
 if [ -z "$ROOT" ]; then
-  say "Downloading Watch Tower v1.0.0"
+  say "Downloading GX6 Sentinel v1.0.0"
   ROOT="$(mktemp -d)"
   curl -fsSL "$REPO_TARBALL" | tar -xz -C "$ROOT" --strip-components=1
   [ -f "$ROOT/backend/app.py" ] || die "Downloaded archive has no backend/app.py — bad URL?"
@@ -124,7 +125,7 @@ fi
 [ -n "$HA_TOKEN" ] || echo "NOTE: no HA_TOKEN — Home Assistant will show as offline until you add one (setup guide, or /etc/watchtower/config.env)."
 [ -n "$PVE_TOKEN_SECRET" ] || echo "Proxmox API token: will be auto-created (root@pam!watchtower) so every current and future LXC/VM is monitored."
 
-# --- refuse to overwrite an existing Watch Tower LXC without --force -------
+# --- refuse to overwrite an existing GX6 Sentinel LXC without --force -------
 if [ -z "$VMID" ]; then VMID="$(pvesh get /cluster/nextid 2>/dev/null || echo 121)"; fi
 if pct status "$VMID" >/dev/null 2>&1 || qm status "$VMID" >/dev/null 2>&1; then
   die "VMID $VMID is already in use. Re-run with --vmid <free-id>."
@@ -132,9 +133,9 @@ fi
 EXISTING="$(pct list 2>/dev/null | awk -v h="$WT_HOSTNAME" '$3==h {print $1}' | head -1 || true)"
 if [ -n "$EXISTING" ]; then
   if [ "$FORCE" -eq 0 ]; then
-    die "A Watch Tower LXC already exists: VMID $EXISTING (hostname "$WT_HOSTNAME"). Re-run with --force to destroy and recreate it, or use --hostname <other-name>."
+    die "A GX6 Sentinel LXC already exists: VMID $EXISTING (hostname "$WT_HOSTNAME"). Re-run with --force to destroy and recreate it, or use --hostname <other-name>."
   fi
-  ask_yn "Destroy the existing Watch Tower LXC $EXISTING ('$WT_HOSTNAME') and recreate it?" \
+  ask_yn "Destroy the existing GX6 Sentinel LXC $EXISTING ('$WT_HOSTNAME') and recreate it?" \
     || die "Aborted — existing LXC $EXISTING left alone."
   pct stop "$EXISTING" 2>/dev/null || true
   pct destroy "$EXISTING" --purge 1
@@ -143,7 +144,7 @@ fi
 
 # --- confirm before creating anything --------------------------------------
 echo ""
-echo "About to create Watch Tower:"
+echo "About to create GX6 Sentinel:"
 echo "  LXC:      $VMID ($WT_HOSTNAME) — ${CORES} CPU, ${MEMORY} MB RAM, ${DISK} GB disk on $STORAGE"
 echo "  Network:  DHCP on vmbr0, starts at boot"
 echo "  Proxmox:  ${PVE_HOST:-<not set>}   Home Assistant: ${HA_URL:-<not set>}"
@@ -160,7 +161,7 @@ if [ -z "$PVE_TOKEN_SECRET" ]; then
   PVE_TOKEN_SECRET="$(printf '%s' "$TOKEN_JSON" | python3 -c "import json,sys
 try: print(json.load(sys.stdin).get('value',''))
 except Exception: print('')" 2>/dev/null || true)"
-  if [ -n "$PVE_TOKEN_SECRET" ]; then PVE_TOKEN_ID="root@pam!watchtower"; echo "Token created and stored only inside the Watch Tower LXC (0600)."
+  if [ -n "$PVE_TOKEN_SECRET" ]; then PVE_TOKEN_ID="root@pam!watchtower"; echo "Token created and stored only inside the GX6 Sentinel LXC (0600)."
   else echo "WARNING: could not auto-create the token — add one later in the setup guide."; fi
 fi
 
@@ -179,7 +180,7 @@ LXC_IP=""; for _ in $(seq 1 24); do sleep 5; LXC_IP="$(pct exec "$VMID" -- ip -4
 [ -n "$LXC_IP" ] || die "LXC started but got no IP. Check it in the Proxmox UI (VMID $VMID)."
 echo "LXC IP: $LXC_IP"
 
-say "Deploying Watch Tower v1.0.0 files into the LXC"
+say "Deploying GX6 Sentinel v1.0.0 files into the LXC"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cp "$ROOT/backend/app.py" "$WORK/app.py"; cp "$ROOT/frontend/index.html" "$WORK/index.html"
 cp "$ROOT/frontend/manifest.webmanifest" "$WORK/manifest.webmanifest"; for icon in icon-180.png icon-512.png; do
@@ -196,7 +197,7 @@ if [ -n "$WT_PIN" ]; then
   PIN_PAIR="$(python3 -c "import hashlib,os,sys; s=os.urandom(16).hex(); print(s+':'+hashlib.pbkdf2_hmac('sha256',sys.argv[1].encode(),bytes.fromhex(s),200000).hex())" "$WT_PIN")"
 fi
 {
-  echo "# Watch Tower secrets - root only (0600). Never commit this file."
+  echo "# GX6 Sentinel secrets - root only (0600). Never commit this file."
   echo "HA_URL=$HA_URL"; echo "HA_TOKEN=$HA_TOKEN"
   echo "PVE_HOST=$PVE_HOST"; echo "PVE_TOKEN_ID=$PVE_TOKEN_ID"; echo "PVE_TOKEN_SECRET=$PVE_TOKEN_SECRET"
   echo "MEDIA_AGENT_URL=$MEDIA_AGENT_URL"; echo "MEDIA_AGENT_TOKEN=$MEDIA_AGENT_TOKEN"
@@ -213,7 +214,7 @@ cat > "$WORK/config.json" <<JSONEOF
   "subnet": "$SUBNET", "interval": 10, "autofix": true, "self": "", "port": 8081,
   "homeassistant": {"url": "$HA_URL", "public_url": "$HA_URL", "token": ""},
   "media_agent": {"url": "$MEDIA_AGENT_URL", "token": ""},
-  "owner": {"name": "Adhip Pandey", "nickname": "GeniusX6", "credit": "Built by Adhip Pandey · GeniusX6"}
+  "owner": {"name": "Adhip Pandey", "nickname": "GeniusX6", "credit": "Built by GeniusX6 (Adhip Pandey)"}
 }
 JSONEOF
 pct exec "$VMID" -- mkdir -p /opt/overwatch /opt/overwatch/static /var/lib/watchtower /etc/overwatch /etc/watchtower
@@ -233,11 +234,11 @@ mkdir -p /root/.ssh; chmod 700 /root/.ssh
 SHELL_PUB="$(pct exec "$VMID" -- cat /etc/watchtower/shell_key.pub)"
 grep -qF "$SHELL_PUB" /root/.ssh/authorized_keys 2>/dev/null || echo "$SHELL_PUB" >> /root/.ssh/authorized_keys
 chmod 600 /root/.ssh/authorized_keys
-echo "App shell enabled (Watch Tower LXC key trusted by this host). Set a PIN in the app to lock shell/power actions."
+echo "App shell enabled (GX6 Sentinel LXC key trusted by this host). Set a PIN in the app to lock shell/power actions."
 
 say "Installing python3 + nginx inside the LXC"
 pct exec "$VMID" -- bash -c "apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 nginx curl iproute2 iputils-ping fping >/dev/null"
-say "Starting Watch Tower"
+say "Starting GX6 Sentinel"
 pct exec "$VMID" -- bash -c "systemctl daemon-reload; systemctl enable --now overwatch; nginx -t && systemctl reload nginx"
 say "Verifying"
 pct exec "$VMID" -- curl -fsS http://127.0.0.1:8123/wt/ -o /dev/null
@@ -257,13 +258,13 @@ else
 fi
 
 echo ""
-echo "Done. Watch Tower v1.0.0 is now its own LXC:"
+echo "Done. GX6 Sentinel v1.0.0 is now its own LXC:"
 echo "  VMID:    $VMID ($WT_HOSTNAME)"
 echo "  IP:      $LXC_IP"
 echo "  Open:    $WT_URL/wt/"
 echo "  Media:   $WT_URL/wt/#media"
 echo ""
-echo "Installed: Watch Tower + service-manager + network-manager + service-watcher."
+echo "Installed: GX6 Sentinel + service-manager + network-manager + service-watcher."
 echo "It evolves by itself: every new LXC/VM you create appears within ~10 seconds,"
 echo "and new services are auto-discovered every 10 minutes (or tap Scan now)."
 echo ""

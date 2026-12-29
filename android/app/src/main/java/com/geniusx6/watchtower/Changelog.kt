@@ -1,4 +1,4 @@
-// Watch Tower — bundled changelog shown in-app (More → Settings →
+// GX6 Sentinel — bundled changelog shown in-app (More → Settings →
 // What's new / Changelog). Keep this in step with CHANGELOG.md at
 // the repo root when releasing (see RELEASING.md). The update prompt
 // itself shows the GitHub release notes; this is the offline copy.
@@ -8,7 +8,11 @@ package com.geniusx6.watchtower
 object Changelog {
     const val TEXT = """2.4.0 — 29 Dec 2026
 
-In-app updater. Watch Tower now keeps its Android app up to date
+New name and icon, same app: WatchTower is now GX6 Sentinel, part of
+the GX6 family by GeniusX6 (Adhip Pandey). Your settings and data stay,
+and updates keep working as before.
+
+In-app updater. GX6 Sentinel now keeps its Android app up to date
 from GitHub Releases — the same way as every GX6 app.
 
 • Background check on launch, at most once every 6 hours, after
@@ -22,10 +26,10 @@ from GitHub Releases — the same way as every GX6 app.
   the app with progress, checks the download size, then hands it
   to Android's installer. Android asks you to tap Install once —
   sideloaded apps can't install silently, and that's a good thing.
-  The first time, Android may ask you to allow Watch Tower to
+  The first time, Android may ask you to allow GX6 Sentinel to
   install apps; allow it once and the install continues where it
   left off.
-• This updates the Android app only. Your Watch Tower
+• This updates the Android app only. Your GX6 Sentinel
   server/backend on Proxmox is updated separately, exactly as
   before — nothing about it changes.
 • Everything from 2.3.0 unchanged: Overview, Fleet, Media & VPN,

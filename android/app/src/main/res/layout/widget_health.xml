@@ -4,8 +4,8 @@
     android:id="@+id/widget_root" android:orientation="vertical"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:padding="16dp" android:background="@drawable/widget_bg"
-    android:contentDescription="Watch Tower health widget. Tap to open">
-    <TextView android:id="@+id/widget_title" android:text="WATCH TOWER · GX6"
+    android:contentDescription="GX6 Sentinel health widget. Tap to open">
+    <TextView android:id="@+id/widget_title" android:text="GX6 SENTINEL"
         android:textColor="#2ECC71" android:textSize="11sp" android:textStyle="bold"
         android:letterSpacing="0.14"
         android:layout_width="wrap_content" android:layout_height="wrap_content"/>

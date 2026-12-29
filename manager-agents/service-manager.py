@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
+# Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 """service-manager (LXC 121) — system health.
 
 Polls every 60s:
   - Node Exporter on the primary node (NODE_EXPORTER): load, memory,
     disk, apt pending, failed systemd units.
-  - Watch Tower state: both nodes online, stopped guests, HA memory,
+  - GX6 Sentinel state: both nodes online, stopped guests, HA memory,
     HA online, backups.
-Writes /var/lib/managers/service.json and POSTs it to Watch Tower.
+Writes /var/lib/managers/service.json and POSTs it to GX6 Sentinel.
 Read-only: it never reboots, upgrades, restarts, or deletes anything.
 """
 import re
@@ -107,10 +108,10 @@ def check():
         if failed:
             down.append("Failed systemd units on %s: %s" % (NODE, ", ".join(failed[:5])))
 
-    # --- Watch Tower state (nodes, guests, HA) ---
+    # --- GX6 Sentinel state (nodes, guests, HA) ---
     status, state = wt_state()
     if status != 200:
-        down.append("Watch Tower state unreachable")
+        down.append("GX6 Sentinel state unreachable")
         checks["watchtower"] = {"ok": False}
     else:
         checks["watchtower"] = {"ok": True}

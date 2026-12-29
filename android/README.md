@@ -1,8 +1,8 @@
-# Watch Tower Android app
+# GX6 Sentinel Android app
 
-Native Kotlin, no third-party dependencies, no account, no cloud.
-Built by GeniusX6 (Adhip Pandey) — GX design system: red/green/black, WatchTower eye logo.
-Connects to your own Watch Tower server (`/wt/api/state`).
+Native Kotlin, no account, no cloud. No third-party dependencies beyond the Kotlin standard library (Apache-2.0, see [`../THIRD-PARTY-LICENSES.md`](../THIRD-PARTY-LICENSES.md)).
+Built by GeniusX6 (Adhip Pandey) — GX design system: red/green/black, GX6 Sentinel eye logo.
+Connects to your own GX6 Sentinel server (`/wt/api/state`).
 
 **Tabs:** Overview (health, down list, nodes, events, Fix-all) ·
 Fleet (guests, storage, LAN, backup now, snooze) ·
@@ -29,7 +29,7 @@ prompt shows the new version and a short release-notes summary;
 **Download & install** downloads in-app, then Android asks you to
 tap Install once (the first time it may also ask you to allow Watch
 Tower to install apps — allow once, the install continues). This
-updates the Android app only; the Watch Tower server/backend is
+updates the Android app only; the GX6 Sentinel server/backend is
 updated separately. See [`../CHANGELOG.md`](../CHANGELOG.md) and
 [`../RELEASING.md`](../RELEASING.md).
 

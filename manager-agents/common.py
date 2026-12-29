@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Shared helpers for the Watch Tower manager agents (stdlib only).
+# Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
+"""Shared helpers for the GX6 Sentinel manager agents (stdlib only).
 
 Agents never reboot, upgrade, or delete anything. They only read
-health, write a JSON report, and POST that report to Watch Tower.
+health, write a JSON report, and POST that report to GX6 Sentinel.
 Auto-fix actions (VPN heal, one media-container restart) live in the
 individual agents, bounded by the rules in README.md.
 """
@@ -153,7 +154,7 @@ def load_fixes():
 
 
 def post_to_watchtower(report):
-    """POST a report to Watch Tower. Returns (status, body)."""
+    """POST a report to GX6 Sentinel. Returns (status, body)."""
     url = CFG["WT_URL"].rstrip("/") + "/wt/api/agents/report"
     body = dict(report)
     if CFG.get("WT_PIN"):
@@ -166,7 +167,7 @@ def post_to_watchtower(report):
 
 
 def wt_state():
-    """GET Watch Tower state (the agents' main source of truth)."""
+    """GET GX6 Sentinel state (the agents' main source of truth)."""
     return http_get_json(CFG["WT_URL"].rstrip("/") + "/wt/api/state", timeout=8)
 
 

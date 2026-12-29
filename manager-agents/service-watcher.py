@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
+# Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 """service-watcher (LXC 123) — are the services actually answering?
 
 Polls every 60s:
-  - HTTP check (expect 200, retry once) for every service Watch Tower
+  - HTTP check (expect 200, retry once) for every service GX6 Sentinel
     lists, plus the full list below.
-  - Docker container states on media-stack, from Watch Tower state
+  - Docker container states on media-stack, from GX6 Sentinel state
     (fallback: Docker API at MEDIA_DOCKER, if set).
-Writes /var/lib/managers/services.json and POSTs it to Watch Tower.
+Writes /var/lib/managers/services.json and POSTs it to GX6 Sentinel.
 
 AUTO-FIX (bounded):
-  - If a *media* container is stopped/failed, call Watch Tower
+  - If a *media* container is stopped/failed, call GX6 Sentinel
     POST /wt/api/media/restart for that container ONCE per container
     per hour, wait 30s, re-check. Record the fix.
   - Nothing else is auto-restarted. A down web service is reported,
@@ -24,7 +25,7 @@ from common import (CFG, append_fix, http_get_json, http_json, iso, load_fixes,
                     wt_state)
 
 NAME = "service-watcher"
-# Services to check are built at runtime from Watch Tower state
+# Services to check are built at runtime from GX6 Sentinel state
 # (its auto-discovery list) plus HA_URL and WT_URL themselves.
 # EXTRA_SERVICES (env, "Name=url,Name=url") adds any extras.
 def build_services(state):
@@ -35,7 +36,7 @@ def build_services(state):
     if CFG.get("HA_URL"):
         out.append(("Home Assistant", CFG["HA_URL"].rstrip("/") + "/"))
     if CFG.get("WT_URL"):
-        out.append(("Watch Tower", CFG["WT_URL"].rstrip("/") + "/wt/"))
+        out.append(("GX6 Sentinel", CFG["WT_URL"].rstrip("/") + "/wt/"))
     for item in (CFG.get("EXTRA_SERVICES") or "").split(","):
         if "=" in item:
             n, u = item.split("=", 1)
@@ -98,7 +99,7 @@ def check():
             down.append("%s down (HTTP %s)" % (name, status or "unreachable"))
     checks["services"] = svc_results
 
-    # --- Docker containers on media-stack (via Watch Tower state) ---
+    # --- Docker containers on media-stack (via GX6 Sentinel state) ---
     status, state = wt_state()
     containers = {}
     if status == 200:
@@ -119,7 +120,7 @@ def check():
             down.append("Container %s %s" % (name, cstate or "unknown"))
             # --- auto-fix: media containers only, once per hour each ---
             if name in MEDIA_CONTAINERS and name not in st["restarted_hour"]:
-                print("[%s] Container %s %s — restarting once via Watch Tower" % (iso(), name, cstate), flush=True)
+                print("[%s] Container %s %s — restarting once via GX6 Sentinel" % (iso(), name, cstate), flush=True)
                 code, resp = restart_container(name)
                 st["restarted_hour"][name] = int(time.time())
                 checks.setdefault("restarts", {})[name] = {"http": code, "resp": resp}
@@ -128,7 +129,7 @@ def check():
                 after = {c["name"]: c.get("state") for c in state2.get("media", {}).get("containers", [])} if state2 else {}
                 if after.get(name) == "running":
                     entry = append_fix("Container %s restarted" % name,
-                                       "Watch Tower media restart (once, after it was %s)" % cstate)
+                                       "GX6 Sentinel media restart (once, after it was %s)" % cstate)
                     down = [d for d in down if not d.startswith("Container %s " % name)]
                     up.append("Container %s fixed by restart" % name)
                 else:

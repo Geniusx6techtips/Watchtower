@@ -1,11 +1,21 @@
-# GX6 Watch Tower — v1.0.0 (25 Nov 2026)
+# GX6 Sentinel
 
 A self-hosted health dashboard and auto-fix manager for a Proxmox VE homelab,
 with Home Assistant and a Docker media stack (Gluetun VPN + *arr apps).
+Android app: **GX6 Sentinel 2.4.0** (see [`CHANGELOG.md`](CHANGELOG.md)).
 
-Created by GeniusX6 (Adhip Pandey).
+Created by GeniusX6 (Adhip Pandey). Free and unlimited.
 
-![Status: v1.0.0](https://img.shields.io/badge/status-v1.0.0-blue)
+> **Not affiliated:** GX6 Sentinel by GeniusX6 (Adhip Pandey) is an
+> independent, unofficial app. It is **not** containrrr/watchtower (the
+> Docker image updater), **not** 1Password Watchtower, and not any other
+> product named Watchtower, and it is not affiliated with, endorsed by, or
+> sponsored by their makers, or by Apple, Google, Samsung, or the Home
+> Assistant project. All product and company names are trademarks of their
+> respective owners and are used only to describe compatibility. (The
+> repository, package and update-asset names still say "watchtower" so
+> existing installs keep updating — the app itself is GX6 Sentinel.)
+
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ![Summary dashboard — placeholder: add a screenshot of the Summary tab here](docs/screenshot-summary.png)
@@ -26,7 +36,7 @@ Created by GeniusX6 (Adhip Pandey).
   disappears from Discovery and is tracked on Systems (★). **Scan now**
   forces a re-probe.
 - **Auto-fix / auto-heal** — the rule is **Gluetun first, always**: if the
-  VPN is down, Watch Tower restarts Gluetun, waits for a healthy tunnel and
+  VPN is down, GX6 Sentinel restarts Gluetun, waits for a healthy tunnel and
   a VPN exit IP, *then* restarts the media apps that share Gluetun's
   network, then verifies internet from inside qBittorrent. Auto-fix runs
   after 2 consecutive bad checks, at most once per hour. The same sequence
@@ -65,7 +75,7 @@ no CDNs, no analytics, and it works offline on the LAN.
   `https://api.github.com/repos/Geniusx6techtips/Watchtower/releases/latest`
   for app updates — at most once every 6 hours in the background, or
   when you tap **Check for updates**. It sends no personal data (just
-  a `WatchTower/<version>` user-agent GitHub requires).
+  a `GX6 Sentinel/<version>` user-agent GitHub requires).
 - No telemetry, no analytics, no crash reporting.
 
 ## Install
@@ -83,13 +93,13 @@ bash scripts/install.sh
 ```
 
 
-## Android app — Watch Tower (all-in-one)
+## Android app — GX6 Sentinel (all-in-one)
 
 Native Android app in [`android/`](android/): Overview health, Fleet
 (nodes/guests/storage/backups), Media & VPN with **Fix all connections**,
 Home Assistant controls, Discovery, Insights, alerts and settings — one app
 for the whole homelab. First launch prompts you to connect: enter your
-Watch Tower address (home Wi-Fi `http://<lxc-ip>:8123`, or your Tailscale
+GX6 Sentinel address (home Wi-Fi `http://<lxc-ip>:8123`, or your Tailscale
 address away from home), tap **Test & connect**, done. No account, no cloud.
 
 Get the APK from the latest versioned release (release-signed
@@ -121,16 +131,16 @@ way as every GX6 app:
   summary of the release notes. **Download & install** downloads
   the APK inside the app (with progress), then Android asks you to
   tap **Install** once — sideloaded apps cannot install silently.
-  The first time, Android may also ask you to allow Watch Tower to
+  The first time, Android may also ask you to allow GX6 Sentinel to
   install apps ("Allow from this source"); allow it once and the
   install continues where it left off. Updates keep your server
   address, PIN and settings — no need to uninstall.
-- This updates the **Android app only**. Your Watch Tower
+- This updates the **Android app only**. Your GX6 Sentinel
   server/backend on Proxmox is updated separately, exactly as
   before. Publishing a new app version is documented in
   [`RELEASING.md`](RELEASING.md).
 
-One command installs **everything**: the Watch Tower LXC **plus all three
+One command installs **everything**: the GX6 Sentinel LXC **plus all three
 manager agents** (service-manager, network-manager, service-watcher), and it
 **auto-creates the Proxmox API token** (`root@pam!watchtower`) — you make
 nothing by hand. It checks preflight first (root, `pct`, Proxmox 9.x, free
@@ -138,11 +148,11 @@ RAM + disk), asks only for optional Home Assistant / media details and a
 Media PIN (Enter skips; env vars work too), shows a summary, then creates a dedicated
 Debian 12 LXC called `watchtower`, installs python3 + nginx, deploys the
 dashboard + backend, and prints the new URL (`http://<lxc-ip>:8123/wt/`).
-**It evolves by itself:** Watch Tower polls Proxmox every 10 seconds, so
+**It evolves by itself:** GX6 Sentinel polls Proxmox every 10 seconds, so
 every new LXC/VM you create appears automatically, and service
 auto-discovery re-scans every 10 minutes (new guests at once; **Scan now**
 forces it). The Android app refreshes every 10 seconds to match.
-It refuses to overwrite an existing Watch Tower LXC unless `--force` is
+It refuses to overwrite an existing GX6 Sentinel LXC unless `--force` is
 given. Options: `--vmid 121 --hostname watchtower --storage local-lvm
 --cores 2 --memory 2048 --disk 8 --non-interactive --no-agents`. Secrets go only to `/etc/watchtower/config.env` (0600)
 inside the new LXC — never into the repo or `config.json`.
@@ -157,7 +167,7 @@ inside the new LXC — never into the repo or `config.json`.
 On first visit the dashboard opens a setup guide (until you finish it;
 reopen any time from **Insights → Setup**):
 
-1. **Welcome** — confirms the Watch Tower URL and the Media PIN (set one
+1. **Welcome** — confirms the GX6 Sentinel URL and the Media PIN (set one
    here if the installer did not set it; 4–8 digits, protects VPN changes).
 2. **Connect** — Proxmox, Home Assistant and media Docker: host + token
    for each, with a **Test connection** button per integration before
@@ -169,7 +179,7 @@ reopen any time from **Insights → Setup**):
    explicit yes. Each agent is a small LXC on your Proxmox host, so the
    guide hands you the exact host command to run; the agent reports back
    here once it is up.
-4. **Done** — a summary: what was installed, the Watch Tower URL, and
+4. **Done** — a summary: what was installed, the GX6 Sentinel URL, and
    what still needs a token.
 
 Every step has **Skip for now**; skipping dismisses the guide for that
@@ -220,8 +230,8 @@ can add or change tokens later (with a Test button first).
 | --- | --- |
 | `/etc/watchtower/config.env` | All secrets: HA + Proxmox + media tokens, PIN hash (0600) |
 | `/etc/overwatch/config.json` | Structure only (nodes, subnet, thresholds, owner); secrets empty |
-| `/etc/gx6-agent/agent.json` | Media-agent shared token, allowed Watch Tower IPs, Docker stack dir, VPN container name |
-| `/etc/managers/config.env` | Manager-agent endpoints (Watch Tower, HA, Docker, Node Exporter) |
+| `/etc/gx6-agent/agent.json` | Media-agent shared token, allowed GX6 Sentinel IPs, Docker stack dir, VPN container name |
+| `/etc/managers/config.env` | Manager-agent endpoints (GX6 Sentinel, HA, Docker, Node Exporter) |
 
 Set a PIN for VPN changes at install time (`WT_PIN`), in the setup guide
 (step 1), or in the Media tab (first run) — without one, anyone on your
@@ -237,7 +247,7 @@ Optional, one LXC each (Debian 12, 1 CPU / 512 MB / 4 GB):
 | 122 | `network-manager` | Gateway, DNS, router, internet, LAN sweep, VPN — heals the VPN after 2 bad checks |
 | 123 | `service-watcher` | HTTP checks for every discovered service + Docker container states |
 
-They build their check lists from Watch Tower's own state (guests and
+They build their check lists from GX6 Sentinel's own state (guests and
 discovered services) — nothing about your LAN is hard-coded. Deploy with
 `bash scripts/install-agents.sh --agent service-manager --wt-url http://<watchtower-ip>:8123`
 (or `--all`), or pick them in the installer's per-agent prompts / the
@@ -266,10 +276,25 @@ bash -n scripts/install.sh scripts/install-agents.sh scripts/uninstall.sh
   "configured: true/false", never the value) and never echoes a PIN.
 - The backend never returns tokens or VPN credentials over its API
   (the media agent strips secret fields from every profile it returns).
-- The media agent only answers Watch Tower (source-IP allow-list +
+- The media agent only answers GX6 Sentinel (source-IP allow-list +
   shared token) and stores VPN credentials 0600 on its own host.
-- Watch Tower has no login of its own — put it behind your LAN / VPN
+- GX6 Sentinel has no login of its own — put it behind your LAN / VPN
   (Tailscale works well) and set the Media PIN.
+
+## Trademarks and third-party licences
+
+GX6 Sentinel by GeniusX6 (Adhip Pandey) is an independent, unofficial app.
+It is not containrrr/watchtower (the Docker image updater), not 1Password
+Watchtower, or any other product named Watchtower, and is not affiliated
+with, endorsed by, or sponsored by them, or by Apple, Google, Samsung, or
+the Home Assistant project. Android is a trademark of Google LLC. All other
+product and company names are trademarks of their respective owners and are
+used only to describe compatibility. The GX6 Sentinel name and icon may not
+be used in a way that implies endorsement of another product.
+
+The Android app bundles the Kotlin standard library (Apache License 2.0) —
+see [`THIRD-PARTY-LICENSES.md`](THIRD-PARTY-LICENSES.md). The app itself has
+no other third-party dependencies.
 
 ## License
 

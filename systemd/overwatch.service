@@ -1,5 +1,5 @@
 [Unit]
-Description=Watch Tower backend
+Description=GX6 Sentinel backend
 After=network-online.target
 Wants=network-online.target
 

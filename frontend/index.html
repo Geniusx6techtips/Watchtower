@@ -1,23 +1,24 @@
 <!doctype html>
-<!-- GX6 Watch Tower — single-file dashboard.
-     Owner: Adhip Pandey — nickname GeniusX6. Built by Adhip Pandey (GeniusX6)
-     for his homelab. Footer: "Built by Adhip Pandey · GeniusX6".
+<!-- GX6 Sentinel — single-file dashboard.
+     Created by GeniusX6 (Adhip Pandey)
+     for his homelab. Footer: "Built by GeniusX6 (Adhip Pandey)".
      Tabs: Overview (dashboard + Discovery) · Fleet · Media & VPN · Home (Home Assistant + Cameras) · Insights.
-     Header: GX6 Watch Tower brand is dead-centre (grid 1fr auto 1fr); health/VPN pills live right.
+     Header: GX6 Sentinel brand is dead-centre (grid 1fr auto 1fr); health/VPN pills live right.
      Data comes from GET /wt/api/state (backend: app.py). No external fonts/CDNs,
      no analytics, no hard-coded addresses — all hosts come from the backend state. -->
-<!-- Watch Tower v1.0.0 — 25 Nov 2026 — centred brand header, 5 tabs, built by Adhip Pandey (GeniusX6) -->
+<!-- GX6 Sentinel v1.0.0 — 25 Nov 2026 — centred brand header, 5 tabs, built by GeniusX6 (Adhip Pandey) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>GX6 Watch Tower</title>
+<title>GX6 Sentinel</title>
 <meta name="theme-color" content="#050505">
-<meta name="author" content="Adhip Pandey (GeniusX6)">
+<meta name="author" content="GeniusX6 (Adhip Pandey)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Watch Tower">
+<meta name="apple-mobile-web-app-title" content="GX6 Sentinel">
+<link rel="icon" type="image/png" href="favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <style>
@@ -663,7 +664,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 </style>
 </head>
 <body>
-<div class="boot" id="boot"><div class="logo" style="width:64px;height:64px" data-logo></div>GX6 Watch Tower<div class="scan"><i></i></div></div>
+<div class="boot" id="boot"><div class="logo" style="width:64px;height:64px" data-logo></div>GX6 Sentinel<div class="scan"><i></i></div></div>
 <div class="shell">
   <header class="bar">
     <div class="brandrow">
@@ -672,7 +673,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
         <div class="chip weather" id="weather"></div>
         <div class="chip people" id="people"></div>
       </div>
-      <button class="brand" data-nav="summary" title="Go to Overview"><div class="logo" data-logo></div><div style="text-align:center"><h1>GX6 WATCH TOWER</h1><small id="sub">Home</small></div></button>
+      <button class="brand" data-nav="summary" title="Go to Overview"><div class="logo" data-logo></div><div style="text-align:center"><h1>GX6 SENTINEL</h1><small id="sub">Home</small></div></button>
       <div class="brandright">
         <button class="chip" id="vpnpill" data-nav="media" title="VPN status — open Media &amp; VPN"></button>
         <button class="chip alert ok" id="alerts"></button>
@@ -681,7 +682,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
         <div class="clock"><b id="time">--:--</b><span id="date"><span class="pulse" id="pulse"></span></span></div>
       </div>
     </div>
-    <nav class="tabs" id="tabs" aria-label="Watch Tower sections">
+    <nav class="tabs" id="tabs" aria-label="GX6 Sentinel sections">
       <button data-v="summary" class="on" title="Overview"><svg class="i"><use href="#i-server"/></svg><span>Overview</span></button>
       <button data-v="sys" title="Fleet"><svg class="i"><use href="#i-server"/></svg><span>Fleet</span></button>
       <button data-v="media" title="Media &amp; VPN"><svg class="i"><use href="#i-film"/></svg><span>Media &amp; VPN</span></button>
@@ -737,7 +738,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
         </div>
         <button class="btn primary fixall" id="sumfixall"><svg class="i"><use href="#i-backup"/></svg>Fix all connections</button>
         <div id="sumjob"></div>
-        <div class="ver-foot">Watch Tower &middot; <b>Built by GeniusX6 (Adhip Pandey)</b></div>
+        <div class="ver-foot">GX6 Sentinel &middot; <b>Built by GeniusX6 (Adhip Pandey)</b></div>
       </div>
     </section>
 
@@ -773,7 +774,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
       </div>
       <div class="col colscroll right">
         <div class="panel collapsible" data-grp="sys-backups"><div class="ph">Backups<i></i><em id="bkmeta"></em></div><div id="backups"></div></div>
-        <div class="panel collapsible" data-grp="sys-insights"><div class="ph">Watch Tower analysis<i></i><em id="sysinsmeta"></em></div><div id="insights"></div></div>
+        <div class="panel collapsible" data-grp="sys-insights"><div class="ph">GX6 Sentinel analysis<i></i><em id="sysinsmeta"></em></div><div id="insights"></div></div>
         <div class="panel collapsible" data-grp="sys-events"><div class="ph">Activity<i></i><em id="evcount"></em></div><div class="tl" id="events"></div></div>
         <div class="panel collapsible" data-grp="sys-lan"><div class="ph">Network<i></i><em id="lancount"></em></div><div class="lan" id="lan"></div></div>
       </div>
@@ -801,8 +802,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
         <div class="panel"><div class="ph">Setup<i></i><em>first-run guide</em></div><div style="padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between"><span style="color:var(--tx2);font-size:13px">Reopen the setup guide — integrations, PIN and manager agents.</span><button class="btn btn-sm" id="reopenSetup">Setup guide</button></div></div>
         <div class="panel"><div class="ph">Timeline<i></i><em id="instlmeta"></em></div><div class="tl" id="instimeline"></div></div>
         <div class="panel"><div class="ph">Fixes<i></i></div><div id="insfixes"></div></div>
-        <div class="panel"><div class="ph">What's new — Watch Tower changelog<i></i><em>built by Adhip Pandey · GeniusX6</em></div><div class="tl" id="changelog">
-          <div class="ev"><b>v1.0.0 — Built by Adhip</b><p>Version 1.0.0, 25 Nov 2026: credit corrected to “Built by Adhip Pandey · GeniusX6”; one-command Proxmox installer and post-install setup guide added.</p><span>25 Nov 2026</span></div>
+        <div class="panel"><div class="ph">What's new — GX6 Sentinel changelog<i></i><em>built by GeniusX6 (Adhip Pandey)</em></div><div class="tl" id="changelog">
+          <div class="ev"><b>v1.0.0 — Built by Adhip</b><p>Version 1.0.0, 25 Nov 2026: credit corrected to “Built by GeniusX6 (Adhip Pandey)”; one-command Proxmox installer and post-install setup guide added.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.11 — GeniusX6</b><p>Owner identity in the code and footer; snooze known-down items; health sparkline; TV auto-rotate; quick actions; shareable status page.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.10 — The eye</b><p>Original GX6 eye logo restored, animated and interactive — blinks, follows your finger, moods by live state.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.9 — Adhip's photo</b><p>Adhip's scuba photo on the tower, animated. Later swapped back to the eye.</p><span>25 Nov 2026</span></div>
@@ -811,7 +812,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
           <div class="ev"><b>v20261125.6 — Big Snowie</b><p>Snowie made big and interactive — tap, drag, long-press, live-state reactions.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.5 — Snowie arrives</b><p>Adhip's real Snowie photo in the header.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.4 — Grouped + smart</b><p>Grouped Overview with deep dives; natural-language chat added (later removed as too complicated).</p><span>25 Nov 2026</span></div>
-          <div class="ev"><b>v20261125.3 — Centred brand</b><p>GX6 Watch Tower centred in the header; 5 tabs: Overview, Fleet, Media &amp; VPN, Home, Insights.</p><span>25 Nov 2026</span></div>
+          <div class="ev"><b>v20261125.3 — Centred brand</b><p>GX6 Sentinel centred in the header; 5 tabs: Overview, Fleet, Media &amp; VPN, Home, Insights.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.2 — Discovery merged</b><p>Discovery merged into Overview; open-source cleanup.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261125.1 — Discovery</b><p>Auto-discovery tab: services found across guests, add the ones to track.</p><span>25 Nov 2026</span></div>
           <div class="ev"><b>v20261124.3 — Overlap fix</b><p>Systems-tab overlap fixed and verified 360–1920 px.</p><span>24 Nov 2026</span></div>
@@ -826,11 +827,11 @@ input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px soli
 <div class="toast" id="toast"></div>
 <div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
 <div class="modal" id="wizmodal"><div class="sheet" id="wizsheet">
-  <h3>Set up Watch Tower</h3>
+  <h3>Set up GX6 Sentinel</h3>
   <div class="hint">First run — four quick steps. Nothing is installed, changed or saved until you say yes to that step.</div>
   <div class="wizsteps" id="wizsteps"><span data-ws="1">1 · Welcome</span><span data-ws="2">2 · Connect</span><span data-ws="3">3 · Agents</span><span data-ws="4">4 · Done</span></div>
   <div class="wizstep" data-step="1">
-    <p class="wztxt">Watch Tower is running at<br><b id="wz-url"></b></p>
+    <p class="wztxt">GX6 Sentinel is running at<br><b id="wz-url"></b></p>
     <p class="wztxt" id="wz-pin-state"></p>
     <div id="wz-pin-form">
       <div class="fld"><label>PIN for VPN changes (4–8 digits)</label><input id="wz-pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
@@ -1337,7 +1338,7 @@ $('modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModa
 function askPin(){return new Promise(res=>{
  if(pinCache)return res(pinCache);
  const first=!(last&&last.media&&last.media.pin_set);
- modal(`<h3>${first?'Create a PIN for VPN changes':'Enter your PIN'}</h3><div class="hint">${first?'Choose 4–8 digits. Anyone on your network can view Watch Tower, but only someone with this PIN can switch the VPN or change logins.':'Needed to change VPN settings.'}</div>
+ modal(`<h3>${first?'Create a PIN for VPN changes':'Enter your PIN'}</h3><div class="hint">${first?'Choose 4–8 digits. Anyone on your network can view GX6 Sentinel, but only someone with this PIN can switch the VPN or change logins.':'Needed to change VPN settings.'}</div>
   <div class="fld"><label>PIN</label><input id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>
   ${first?'<div class="fld"><label>Repeat PIN</label><input id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></div>':''}
   <div class="err" id="pinerr"></div><div class="btnrow"><button class="btn primary" id="pinok">${first?'Create PIN':'Continue'}</button><button class="btn" id="pincancel">Cancel</button></div>`);
@@ -1375,7 +1376,7 @@ function profileForm(p){const m=(last&&last.media)||{};const provs=m.providers||
  $('f-save').onclick=()=>save(false);if($('f-saveuse'))$('f-saveuse').onclick=()=>save(true);}
 $('addprof').onclick=()=>profileForm(null);
 $('profiles').onclick=async e=>{const u=e.target.closest('[data-use]'),ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');const m=(last&&last.media)||{};
- if(u){if(!confirm(`Switch the VPN to ${u.dataset.name}?\n\nThe media apps pause for about a minute while it connects. If it fails, Watch Tower switches back automatically.`))return;
+ if(u){if(!confirm(`Switch the VPN to ${u.dataset.name}?\n\nThe media apps pause for about a minute while it connects. If it fails, GX6 Sentinel switches back automatically.`))return;
   await protectedPost('/api/media/switch',{id:u.dataset.use},`Switching to ${u.dataset.name}…`)}
  if(ed)profileForm((m.profiles||[]).find(p=>p.id===ed.dataset.edit));
  if(dl&&confirm(`Delete the VPN profile ${dl.dataset.name}?`))await protectedPost('/api/media/profile/delete',{id:dl.dataset.del},'Profile deleted')};
@@ -1404,11 +1405,11 @@ function relatedEvents(txt,d){const words=(txt||'').toLowerCase().replace(/[^a-z
  const seen=new Set();return (d.events||[]).filter(e=>{const t=(e.title||'').toLowerCase();return words.some(w=>t.includes(w))}).filter(e=>{if(seen.has(e.title))return false;seen.add(e.title);return true}).slice(0,4)}
 function diveEvsHTML(txt,d){const evs=relatedEvents(txt,d);if(!evs.length)return '';return `<div class="evs"><b>Related events</b>${evs.map(e=>`<div>${esc(e.title)} <i>· ${ago(e.t)}</i></div>`).join('')}</div>`}
 function downAdvice(t){
- if(/Home Assistant down/i.test(t))return {note:'Home Assistant is not answering HTTP right now — check the haos-18.2 VM in Proxmox. Watch Tower cannot restart it.'};
+ if(/Home Assistant down/i.test(t))return {note:'Home Assistant is not answering HTTP right now — check the haos-18.2 VM in Proxmox. GX6 Sentinel cannot restart it.'};
  if(/VPN|Gluetun/i.test(t))return {note:'This is what “Fix all connections” fixes: Gluetun restarts first, then the media apps, then internet is verified from qBittorrent.',act:'fixall'};
  if(/Tailscale/i.test(t))return {note:'Known false positive: checks run from inside an LXC cannot reach the host over Tailscale. The VPN itself is fine if the VPN card says connected.'};
  if(/OPNsense/i.test(t))return {note:'OPNsense does not answer pings from the manager LXCs. If the internet is actually working, this can be ignored — check it in Proxmox if not.'};
- if(/stopped/i.test(t))return {note:'This guest is stopped in Proxmox. Watch Tower cannot start or restart guests — start it from the Proxmox web UI if it should be running.'};
+ if(/stopped/i.test(t))return {note:'This guest is stopped in Proxmox. GX6 Sentinel cannot start or restart guests — start it from the Proxmox web UI if it should be running.'};
  if(/openipmi/i.test(t))return {note:'A failed systemd unit on the Proxmox node. It does not affect guests; clearing it needs SSH on the node.'};
  if(/memory/i.test(t))return {note:'Home Assistant is using most of its memory. If automations still run, this is a watch item, not an outage.'};
  return {}}
@@ -1422,7 +1423,7 @@ function vpnCardHTML(d){
    <div class="vpnbadges">${v.leak_free?'<span class="badge ok">'+ic('check','width:13px;height:13px')+' Leak-free</span>':'<span class="badge bad">Leak detected</span>'}${glu&&glu.health==='healthy'?'<span class="badge ok">'+ic('check','width:13px;height:13px')+' Gluetun healthy</span>':glu?'<span class="badge">Gluetun '+esc(glu.health||glu.state||'')+'</span>':''}<span class="badge">Home IP ${esc(m.home_ip||'–')}</span></div></div>`
   :'<div style="color:var(--tx3);font-size:13px">Media agent unreachable.</div>'}
 function diveUpHTML(x,d){
- const ag=agentFor(x,d.agents)||'Watch Tower';
+ const ag=agentFor(x,d.agents)||'GX6 Sentinel';
  return `<div class="dive"><h4>${esc(x)}</h4><div class="kv"><span>Status</span><b style="color:var(--ok)">Passing</b><span>Reported by</span><b>${esc(ag)}</b><span>Checked</span><b>Every poll (10 s)</b></div>${diveEvsHTML(x,d)}</div>`}
 function upBody(d){
  const sp=d.summary_page||{};
@@ -1436,10 +1437,10 @@ function upBody(d){
  h+=grouped.filter(g=>g.items.length).map(g=>`<div class="gsub">${esc(g.name)} · ${g.items.length}</div>`+g.items.map(x=>{
    const i=(sp.up||[]).indexOf(x);
    const dive=openDive&&openDive.g==='up'&&openDive.k===i?diveUpHTML(x,d):'';
-   return `<button class="gitem" data-dive="up:${i}"><span class="dot" style="--c:var(--ok)"></span><div class="grow"><b>${esc(x)}</b><span>Reported by ${esc(agentFor(x,d.agents)||'Watch Tower')} · tap for detail</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('')).join('');
+   return `<button class="gitem" data-dive="up:${i}"><span class="dot" style="--c:var(--ok)"></span><div class="grow"><b>${esc(x)}</b><span>Reported by ${esc(agentFor(x,d.agents)||'GX6 Sentinel')} · tap for detail</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('')).join('');
  return h||`<div class="emptycalm"><span class="bigic">${ic('check')}</span><b style="color:var(--tx)">Nothing up?</b><span>No passing checks reported yet.</span></div>`}
 function diveDownHTML(t,d){
- const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'Watch Tower';
+ const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'GX6 Sentinel';
  const adv=downAdvice(t);
  const tgt=sumDownTarget(t);
  return `<div class="dive"><h4>${esc(t)}</h4><div class="kv"><span>Status</span><b style="color:var(--crit)">Down</b><span>Reported by</span><b>${esc(ag)}</b><span>Related section</span><b>${tgt==='ha'?'Home Assistant':'Fleet'}</b></div>
@@ -1455,7 +1456,7 @@ function downBody(d){
  let h='';
  if(!v.connected&&d.media&&d.media.ok)h+=`<div class="gsub">VPN</div>`+vpnCardHTML(d);
  h+=(sp.down||[]).map((t,i)=>{
-   const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'Watch Tower';
+   const ag=sumAgentFor(t,d.agents)||agentFor(t,d.agents)||'GX6 Sentinel';
    const dive=openDive&&openDive.g==='down'&&openDive.k===i?diveDownHTML(t,d):'';
    return `<button class="gitem" data-dive="down:${i}"><span class="dot" style="--c:var(--crit)"></span><div class="grow"><b>${esc(t)}</b><span>Reported by ${esc(ag)} · tap for detail</span></div><span class="go">${ic('right')}</span></button>${dive}`}).join('');
  return h+hz}
@@ -1728,7 +1729,7 @@ function wizFill(){
 async function wizSummary(){
  const s=await wizLoad();if(!s)return;const ig=s.integrations||{};const miss=s.still_needs_token||[];
  const rows=[];
- rows.push('<b>Watch Tower URL</b><br>'+esc(location.origin+(B||'')+'/'));
+ rows.push('<b>GX6 Sentinel URL</b><br>'+esc(location.origin+(B||'')+'/'));
  rows.push('<b>PIN</b> — '+(s.pin_set?'set ✓':'not set (set one in step 1 of this guide)'));
  rows.push('<b>Home Assistant</b> — '+(ig.homeassistant&&ig.homeassistant.configured?'connected ✓':'not connected'));
  rows.push('<b>Proxmox</b> — '+(ig.proxmox&&ig.proxmox.configured?'connected ✓':'not connected'));

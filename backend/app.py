@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""GX6 Watch Tower (overwatch) - health manager and live dashboard for Proxmox VE guests.
+"""GX6 Sentinel (overwatch) - health manager and live dashboard for Proxmox VE guests.
 
 Owner: Adhip Pandey — nickname GeniusX6.
-Built by Adhip Pandey (GeniusX6) for his Harrington homelab. See also
+Built by GeniusX6 (Adhip Pandey) for his Harrington homelab. See also
 config.json "owner" and the dashboard footer.
 
 Watches every VM and container on every configured node (new guests are picked
@@ -129,7 +129,7 @@ def save_config_env(updates):
     os.makedirs(os.path.dirname(ENV_PATH), exist_ok=True)
     tmp = ENV_PATH + ".tmp"
     with open(tmp, "w") as f:
-        f.write("# Watch Tower secrets - root only (0600). Never commit this file.\n")
+        f.write("# GX6 Sentinel secrets - root only (0600). Never commit this file.\n")
         for k in sorted(vals):
             f.write(f"{k}={vals[k]}\n")
     os.chmod(tmp, 0o600)
@@ -251,7 +251,7 @@ def rebuild_apis():
 # Discs/SMART, storage, tasks, updates, services, network, guest power +
 # snapshots, and a real shell (SSH key the installer creates; the public key
 # is added to the Proxmox host root account during install). Write actions
-# and shell require the Watch Tower PIN when one is set.
+# and shell require the GX6 Sentinel PIN when one is set.
 import shlex as _shlex
 
 def _pve_for(node_name):
@@ -311,7 +311,7 @@ def proxmox_shell(node_name, cmd):
         return {"error": "Proxmox not configured"}
     key = "/etc/watchtower/shell_key"
     if not os.path.exists(key):
-        return {"error": "Shell not set up on this server yet - re-run the installer or add the Watch Tower shell key to the Proxmox host."}
+        return {"error": "Shell not set up on this server yet - re-run the installer or add the GX6 Sentinel shell key to the Proxmox host."}
     host = api.n.get("host", "")
     try:
         r = subprocess.run(
@@ -580,7 +580,7 @@ svc_cache = {}   # key -> {"ip", "t", "services", "url"}
 # --- persistent service auto-discovery (added 2026-11-24) ---
 # Every service scan_services() finds is recorded here with its first-seen
 # time, so a new VM/LXC/service shows up in /wt/api/state and survives a
-# Watch Tower restart. File lives in the LXC at /var/lib/watchtower/.
+# GX6 Sentinel restart. File lives in the LXC at /var/lib/watchtower/.
 DISCOVERED_PATH = "/var/lib/watchtower/discovered.json"
 DISCOVERED = {}  # "guest_key|port" -> {guest, name, port, url, scheme, first_seen, last_seen}
 
@@ -651,7 +651,7 @@ def http_probe(ip, port):
     for sch in schemes:
         url = f"{sch}://{ip}:{port}/"
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "GX6-WatchTower/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "GX6-GX6 Sentinel/1.0"})
             with urllib.request.urlopen(req, context=CTX, timeout=3) as r:
                 body, final, code = r.read(65536), r.geturl(), r.status
         except urllib.error.HTTPError as e:
@@ -686,7 +686,7 @@ def probe_best(ip, port):
 
 def http_probe_path(url):
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "GX6-WatchTower/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "GX6-GX6 Sentinel/1.0"})
         with urllib.request.urlopen(req, context=CTX, timeout=3) as r:
             body, final, code = r.read(65536), r.geturl(), r.status
     except urllib.error.HTTPError as e:
@@ -1037,7 +1037,7 @@ def ha_autoadd():
                 if res.get("type") == "create_entry":
                     event("fix", f"Auto-added to Home Assistant: {res.get('title') or label}",
                           f"{handler} via {src}{(' - ' + host) if host else ''}", "ha", kind="discover")
-                    ha_notify("New device added", f"GX6 Watch Tower added {res.get('title') or label} ({handler}) to Home Assistant.")
+                    ha_notify("New device added", f"GX6 Sentinel added {res.get('title') or label} ({handler}) to Home Assistant.")
                 elif res.get("type") == "abort":
                     log.info("auto-add %s aborted: %s", handler, res.get("reason"))
                 continue
@@ -1300,7 +1300,7 @@ def bk_start(item):
         g = next((x for x in SNAP.get("guests", []) if x["key"] == key), None)
     if not api or not g:
         return
-    try:   # never overlap with a backup already running on the node (e.g. one that survived a Watch Tower restart)
+    try:   # never overlap with a backup already running on the node (e.g. one that survived a GX6 Sentinel restart)
         active = [t for t in (api.get(f"/nodes/{node}/tasks?typefilter=vzdump&source=active") or []) if not t.get("endtime")]
         if active:
             BK["queue"].insert(0, item)
@@ -1316,8 +1316,8 @@ def bk_start(item):
     try:
         upid = api.post(f"/nodes/{node}/vzdump", {
             "vmid": vmid, "storage": BK_TARGET, "mode": "snapshot", "compress": "zstd",
-            "notes-template": "{{guestname}} - GX6 Watch Tower: " + item["reason"]}, timeout=30)
-        # retention (keep-last) is set on the storage itself, so Watch Tower needs no delete rights
+            "notes-template": "{{guestname}} - GX6 Sentinel: " + item["reason"]}, timeout=30)
+        # retention (keep-last) is set on the storage itself, so GX6 Sentinel needs no delete rights
         BK["running"] = {"key": key, "name": g["name"], "upid": upid, "node": node, "start": time.time(),
                          "reason": item["reason"]}
         event("info", f"Backup started: {g['name']}", f"{item['reason']} -> {BK_TARGET}", key, kind="backup")
@@ -1747,7 +1747,7 @@ def evaluate_guest(api, g, cfg, network_outage):
                         else:
                             issues.append(("crit", "fixlimit", f"Auto-fix paused: {MAX_FIX} attempts in the last hour"))
             else:
-                issues.append(("warn", "dormant", "Autostart is on but it hasn't run since Watch Tower started watching"))
+                issues.append(("warn", "dormant", "Autostart is on but it hasn't run since GX6 Sentinel started watching"))
 
     if lock:
         lock_since.setdefault(key, now)
@@ -2026,7 +2026,7 @@ def build_insights(nodes, guests, storage, devices, issues, outage):
                     "text": f"{len(crit)} critical and {len(warn)} warning signal(s). Most urgent: {(crit or warn)[0][1]} - {(crit or warn)[0][2]}."})
     dormant = [g["name"] for g in guests if any(i["code"] == "dormant" for i in g["issues"])]
     if dormant:
-        ins.append({"sev": "warn", "text": f"{', '.join(dormant)} {'is' if len(dormant)==1 else 'are'} set to start at boot but {'has' if len(dormant)==1 else 'have'} been off since before Watch Tower started. Start {'it' if len(dormant)==1 else 'them'} once and Watch Tower will keep {'it' if len(dormant)==1 else 'them'} alive from then on."})
+        ins.append({"sev": "warn", "text": f"{', '.join(dormant)} {'is' if len(dormant)==1 else 'are'} set to start at boot but {'has' if len(dormant)==1 else 'have'} been off since before GX6 Sentinel started. Start {'it' if len(dormant)==1 else 'them'} once and GX6 Sentinel will keep {'it' if len(dormant)==1 else 'them'} alive from then on."})
     noip = [g["name"] for g in run if not g["primary_ip"]]
     if noip:
         ins.append({"sev": "info", "text": f"No IP found yet for {', '.join(noip)} - install the QEMU guest agent or wait for the next network sweep."})
@@ -2138,14 +2138,14 @@ class H(BaseHTTPRequestHandler):
         if path == "/healthz":
             return self.send(200, b"ok", "text/plain")
         if path == "/status":
-            # Shareable read-only status page for Adhip Pandey (GeniusX6).
+            # Shareable read-only status page for GeniusX6 (Adhip Pandey).
             # Plain text, no actions, no tokens. Served as /wt/status.
             with LOCK:
                 s = dict(SNAP)
             sm = s.get("summary") or {}
             sp = s.get("summary_page") or {}
             vpn = ((s.get("media") or {}).get("vpn") or {})
-            lines = ["GX6 Watch Tower — Adhip Pandey (GeniusX6)",
+            lines = ["GX6 Sentinel — GeniusX6 (Adhip Pandey)",
                      f"Health: {sm.get('health', '?')}%  ·  Up: {sp.get('up_count', '?')}  ·  Down: {sp.get('down_count', '?')}  ·  Fixed (24 h): {sm.get('fixes_24h', '?')}",
                      f"VPN: {'connected' if vpn.get('connected') else 'DOWN'} {((vpn.get('exit') or {}).get('city') or '')} via {vpn.get('provider', '') or 'NordVPN'}",
                      f"Guests: {sm.get('running', '?')}/{sm.get('guests', '?')} running  ·  Nodes: {sm.get('nodes_online', '?')}/{sm.get('nodes', '?')} online",
@@ -2475,7 +2475,7 @@ def main():
     P["bk_fail"] = {}
     P["events"] = [e for e in P["events"] if not re.match(r"^(Auto-fix failed: start lxc-10[0-9]|lxc-10[0-9]: )", e.get("title", ""))]
     if not P["events"]:
-        event("info", "GX6 Watch Tower online", f"Watching {len(APIS)} Proxmox endpoint(s)", kind="discover")
+        event("info", "GX6 Sentinel online", f"Watching {len(APIS)} Proxmox endpoint(s)", kind="discover")
     threading.Thread(target=sweep_loop, daemon=True).start()
     threading.Thread(target=services_loop, daemon=True).start()
     threading.Thread(target=ha_loop, daemon=True).start()
