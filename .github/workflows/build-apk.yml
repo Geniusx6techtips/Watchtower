@@ -27,6 +27,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: Watch Tower Android APK (latest)
+          name: GX6 Sentinel Android APK (CI debug build)
+          prerelease: true
           body: Install WatchTower.apk on your Android phone, open it, and follow the in-app Proxmox install + connect guide.
           files: WatchTower.apk
