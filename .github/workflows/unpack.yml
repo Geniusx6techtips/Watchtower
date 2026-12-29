@@ -1,0 +1,17 @@
+name: Unpack bundle
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          unzip -o icons-Watchtower.zip
+          rm icons-Watchtower.zip .github/workflows/unpack.yml
+          git config user.name "GeniusX6"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Add new GX6 family icons"
+          git push
