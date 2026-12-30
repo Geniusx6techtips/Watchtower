@@ -2,14 +2,14 @@
 <!-- GX design system — GeniusX6 (Adhip Pandey): GX black, red accent, green go. -->
 <resources>
     <style name="Theme.WatchTower" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#050505</item>
-        <item name="android:statusBarColor">#050505</item>
-        <item name="android:navigationBarColor">#050505</item>
+        <item name="android:windowBackground">#070A12</item>
+        <item name="android:statusBarColor">#070A12</item>
+        <item name="android:navigationBarColor">#070A12</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
-        <item name="android:colorAccent">#E5322D</item>
-        <item name="android:textColorPrimary">#F2F5F3</item>
-        <item name="android:textColorSecondary">#AEB8B2</item>
+        <item name="android:colorAccent">#D81F26</item>
+        <item name="android:textColorPrimary">#F2F5F9</item>
+        <item name="android:textColorSecondary">#A8B3C2</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>

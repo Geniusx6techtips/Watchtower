@@ -5,13 +5,13 @@
 Polls every 60s:
   - Gateway (first address of SUBNET, default 192.168.0.0/24), DNS /
     Pi-hole (PIHOLE_IP, if set), router (OPNSENSE_IP, if set), internet,
-    LAN sweep of every guest + node GX6 Sentinel reports.
-  - VPN: gluetun health + public exit via GX6 Sentinel state, and whether
+    LAN sweep of every guest + node Guard GX6 reports.
+  - VPN: gluetun health + public exit via Guard GX6 state, and whether
     the media containers are actually routed via the VPN.
 
 AUTO-FIX (the only auto-fix this agent does, and only when confirmed):
   - VPN down for 2 consecutive checks (not a single blip) -> call
-    GX6 Sentinel POST /wt/api/media/heal, wait 60s, re-check.
+    Guard GX6 POST /wt/api/media/heal, wait 60s, re-check.
   - On success, record the fix with timestamp in the report + fixes log.
   - If heal fails twice in the same hour, stop retrying that hour and
     report VPN DOWN. No other restarts, no upgrades, no reboots.
@@ -58,11 +58,11 @@ def tcp_ok(ip, port, timeout=3):
 
 
 def vpn_status(state):
-    """Return (is_down, detail) from GX6 Sentinel media state."""
+    """Return (is_down, detail) from Guard GX6 media state."""
     media = state.get("media", {}) or {}
     vpn = media.get("vpn", {}) or {}
     if not vpn:
-        return True, "no VPN data in GX6 Sentinel state"
+        return True, "no VPN data in Guard GX6 state"
     # connected=False + tunnel_up=True is the state seen 24 Nov 2026:
     # gluetun running but not connected to NordVPN.
     if vpn.get("connected") is False:
@@ -130,7 +130,7 @@ def check():
         else:
             down.append("Primary node (%s) unreachable" % _neh)
 
-    # --- LAN sweep: every guest + node GX6 Sentinel reports ---
+    # --- LAN sweep: every guest + node Guard GX6 reports ---
     _s, _st = wt_state()
     _hosts = {}
     if _s == 200 and isinstance(_st, dict):
@@ -150,11 +150,11 @@ def check():
     up.extend("LAN %s up" % n for n in lan_up)
     down.extend("LAN %s down" % n for n in lan_down)
 
-    # --- VPN (from GX6 Sentinel state, re-fetched for freshness) ---
+    # --- VPN (from Guard GX6 state, re-fetched for freshness) ---
     status, state = wt_state()
     fixed_this_run = []
     if status != 200:
-        down.append("GX6 Sentinel state unreachable — cannot check VPN")
+        down.append("Guard GX6 state unreachable — cannot check VPN")
         checks["vpn"] = {"ok": False, "error": "watchtower unreachable"}
     else:
         is_down, detail = vpn_status(state)
@@ -177,7 +177,7 @@ def check():
                     checks["vpn"]["heal"] = "stopped — heal failed twice this hour, waiting"
                     down.append("VPN heal stopped after 2 failures this hour — needs a person")
                 else:
-                    print("[%s] VPN down %d checks — calling GX6 Sentinel media heal" % (iso(), st["vpn_down_streak"]), flush=True)
+                    print("[%s] VPN down %d checks — calling Guard GX6 media heal" % (iso(), st["vpn_down_streak"]), flush=True)
                     code, resp = heal_vpn()
                     checks["vpn"]["heal"] = {"http": code, "resp": resp}
                     time.sleep(60)  # let gluetun + containers come back
@@ -185,7 +185,7 @@ def check():
                     is_down2, detail2 = vpn_status(state2) if state2 else (True, "no state")
                     if not is_down2:
                         entry = append_fix("Media VPN reconnected",
-                                           "GX6 Sentinel media heal (restart gluetun + media containers)")
+                                           "Guard GX6 media heal (restart gluetun + media containers)")
                         fixed_this_run.append(entry)
                         st["vpn_down_streak"] = 0
                         st["heal_failures_hour"] = 0

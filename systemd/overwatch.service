@@ -1,5 +1,5 @@
 [Unit]
-Description=GX6 Sentinel backend
+Description=Guard GX6 backend
 After=network-online.target
 Wants=network-online.target
 

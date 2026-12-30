@@ -1,8 +1,8 @@
-# GX6 Sentinel Android app
+# Guard GX6 Android app
 
 Native Kotlin, no account, no cloud. No third-party dependencies beyond the Kotlin standard library (Apache-2.0, see [`../THIRD-PARTY-LICENSES.md`](../THIRD-PARTY-LICENSES.md)).
-Built by GeniusX6 (Adhip Pandey) — GX design system: red/green/black, GX6 Sentinel eye logo.
-Connects to your own GX6 Sentinel server (`/wt/api/state`).
+Built by GeniusX6 (Adhip Pandey) — GX design system: red/green/black, Guard GX6 eye logo.
+Connects to your own Guard GX6 server (`/wt/api/state`).
 
 **Tabs:** Overview (health, down list, nodes, events, Fix-all) ·
 Fleet (guests, storage, LAN, backup now, snooze) ·
@@ -27,9 +27,9 @@ GX6 app: a silent background check on launch (at most once every
 **Check for updates**, and **What's new / Changelog**. An update
 prompt shows the new version and a short release-notes summary;
 **Download & install** downloads in-app, then Android asks you to
-tap Install once (the first time it may also ask you to allow Watch
-Tower to install apps — allow once, the install continues). This
-updates the Android app only; the GX6 Sentinel server/backend is
+tap Install once (the first time it may also ask you to allow Guard
+GX6 to install apps — allow once, the install continues). This
+updates the Android app only; the Guard GX6 server/backend is
 updated separately. See [`../CHANGELOG.md`](../CHANGELOG.md) and
 [`../RELEASING.md`](../RELEASING.md).
 

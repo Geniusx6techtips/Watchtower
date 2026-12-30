@@ -1,6 +1,6 @@
-// GX6 Sentinel — plain-JVM tests for the updater logic (v2.4.0).
+// Guard GX6 — plain-JVM tests for updater + polish logic (v2.5.0).
 // No JUnit, no dependencies: run with kotlinc (see RELEASING.md):
-//   kotlinc UpdateLogic.kt UpdateLogicTest.kt -include-runtime -d /tmp/wt-test.jar
+//   kotlinc UpdateLogic.kt PolishLogic.kt UpdateLogicTest.kt -include-runtime -d /tmp/wt-test.jar
 //   java -jar /tmp/wt-test.jar
 // Exits non-zero on the first failed check.
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
@@ -28,7 +28,7 @@ fun main() {
     expect(UpdateLogic.isNewer("2.4.1", "2.4.0"), "patch bump is newer")
     expect(!UpdateLogic.isNewer("apk-latest", "2.4.0"), "unparseable latest is not newer")
 
-    // ---- APK asset selection: ONLY the GX6 Sentinel Android APK ----
+    // ---- APK asset selection: ONLY the Guard GX6 Android APK ----
     val sums = ReleaseAsset("SHA256SUMS.txt", "https://example.com/SHA256SUMS.txt", 100)
     val serverZip = ReleaseAsset("watchtower-server.zip", "https://example.com/s.zip", 100)
     val otherApk = ReleaseAsset("some-other-app.apk", "https://example.com/o.apk", 100)
@@ -59,7 +59,7 @@ fun main() {
 
     // ---- GitHub latest-release JSON parsing ----
     val json = """
-        {"tag_name":"v2.4.0","name":"GX6 Sentinel 2.4.0",
+        {"tag_name":"v2.4.0","name":"Guard GX6 2.4.0",
          "body":"## What's new\n- **In-app updater**\n- Fixes",
          "draft":false,"prerelease":false,
          "assets":[
@@ -72,7 +72,7 @@ fun main() {
     val rel = UpdateLogic.parseRelease(json)
     expect(rel != null, "release JSON parses")
     expect(rel!!.tag == "v2.4.0" && rel.version == "2.4.0", "tag/version parsed")
-    expect(rel.title == "GX6 Sentinel 2.4.0", "title parsed")
+    expect(rel.title == "Guard GX6 2.4.0", "title parsed")
     expect(rel.apk?.name == "watchtower-v2.4.0-release.apk", "APK asset chosen from JSON")
     expect(rel.apk?.sizeBytes == 1234567L, "asset size parsed")
     expect(UpdateLogic.parseRelease("""{"tag_name":"apk-latest","assets":[]}""") == null,
@@ -94,6 +94,40 @@ fun main() {
     expect(UpdateLogic.notesSummary("") == "", "empty notes -> empty summary")
     val long = (1..20).joinToString("\n") { "- line $it" }
     expect(UpdateLogic.notesSummary(long).lines().size <= 7, "summary is capped")
+
+
+    // ---- v2.5.0 one-time tips: Got it vs Show next time ----
+    expect(Tips.ALL.size == 6, "one tip per main screen")
+    expect(Tips.forScreen("overview") != null, "overview tip exists")
+    expect(Tips.forScreen("nope") == null, "unknown screen has no tip")
+    expect(Tips.shouldShow("overview", emptySet(), emptySet()), "fresh tip shows")
+    expect(!Tips.shouldShow("overview", setOf("overview"), emptySet()), "Got it hides forever")
+    expect(!Tips.shouldShow("overview", emptySet(), setOf("overview")), "Show next time hides this session")
+    expect(Tips.shouldShow("fleet", setOf("overview"), setOf("overview")), "dismissing one tip keeps others")
+    expect(!Tips.shouldShow("nope", emptySet(), emptySet()), "unknown tip never shows")
+    expect(Tips.ALL.all { it.title.isNotBlank() && it.body.isNotBlank() }, "tips have title+body")
+    expect(Tips.ALL.map { it.id }.distinct().size == Tips.ALL.size, "tip ids unique")
+
+    // ---- v2.5.0 theme choice: dark-first, light, system ----
+    expect(ThemeLogic.normalise(null) == "dark", "no choice -> dark")
+    expect(ThemeLogic.normalise("bogus") == "dark", "unknown choice -> dark")
+    expect(!ThemeLogic.isLight("dark", systemInDarkMode = false), "dark stays dark")
+    expect(ThemeLogic.isLight("light", systemInDarkMode = true), "light stays light")
+    expect(ThemeLogic.isLight("system", systemInDarkMode = false), "system light phone -> light")
+    expect(!ThemeLogic.isLight("system", systemInDarkMode = true), "system dark phone -> dark")
+    expect(ThemeLogic.next("dark") == "light" && ThemeLogic.next("light") == "system"
+        && ThemeLogic.next("system") == "dark", "theme cycles dark->light->system")
+
+    // ---- GX health bands ----
+    expect(HealthLogic.band(100) == "healthy" && HealthLogic.band(85) == "healthy", ">=85 healthy")
+    expect(HealthLogic.band(84) == "warning" && HealthLogic.band(60) == "warning", "60-84 warning")
+    expect(HealthLogic.band(59) == "danger" && HealthLogic.band(0) == "danger", "<60 danger")
+
+    // ---- 2.5.0 is a valid newer release with the kept asset pattern ----
+    expect(UpdateLogic.isNewer("2.5.0", "2.4.0"), "2.5.0 newer than 2.4.0")
+    expect(UpdateLogic.selectApkAsset(listOf(
+        ReleaseAsset("watchtower-v2.5.0-release.apk", "https://example.com/watchtower-v2.5.0-release.apk", 1)
+    ))?.name == "watchtower-v2.5.0-release.apk", "2.5.0 asset pattern kept")
 
     println("UpdateLogicTest: all $checks checks passed")
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GX6 Sentinel — Android APK build without Gradle/Android Studio.
+# Guard GX6 — Android APK build without Gradle/Android Studio.
 # Copyright (c) 2026 GeniusX6 (Adhip Pandey) — MIT licence
 # Needs: JDK 17, Kotlin compiler, Android SDK platform 34 + build-tools 34.
 # Env: JAVA_HOME, KOTLINC_HOME (or kotlinc on PATH), ANDROID_SDK_ROOT.
@@ -18,8 +18,8 @@ export ANDROID_SDK_ROOT JAVA_HOME KOTLINC
 if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
   PATH="$JAVA_HOME/bin:$PATH"; export PATH
 fi
-VERSION_CODE=8
-VERSION_NAME=2.4.0
+VERSION_CODE=9
+VERSION_NAME=2.5.0
 BT="$ANDROID_SDK_ROOT/build-tools/34.0.0"
 ANDROID_JAR="$ANDROID_SDK_ROOT/platforms/android-34/android.jar"
 KOTLINC="${KOTLINC:-kotlinc}"
@@ -56,7 +56,7 @@ KS="$WORK/debug.keystore"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -storepass android -keypass android \
     -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
-    -dname "CN=GeniusX6 (Adhip Pandey), O=GX6 Sentinel, C=AU" >/dev/null 2>&1
+    -dname "CN=GeniusX6 (Adhip Pandey), O=Guard GX6, C=AU" >/dev/null 2>&1
 fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT/app-debug.apk" "$WORK/aligned.apk"

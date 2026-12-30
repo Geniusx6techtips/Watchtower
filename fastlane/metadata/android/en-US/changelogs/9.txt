@@ -1,0 +1,1 @@
+Same app, new name: Guard GX6 (formerly GX6 Sentinel). Professional polish: consistent GX design (bars, cards, buttons, type, spacing), light/dark/system themes, one-time tips (Got it / Show next time), clearer loading, empty, error and offline states, 48dp targets, tidier Settings/About. Same features, lock and updater. Free and unlimited, by GeniusX6 (Adhip Pandey).

@@ -1,4 +1,4 @@
-// GX6 Sentinel — serves the downloaded update APK to Android's
+// Guard GX6 — serves the downloaded update APK to Android's
 // installer (v2.4.0). A tiny framework ContentProvider instead of
 // AndroidX FileProvider, keeping the app free of third-party dependencies (Kotlin stdlib only, Apache-2.0). Not
 // exported; access is granted per-intent to the installer only, and

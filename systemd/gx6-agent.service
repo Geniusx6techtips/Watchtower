@@ -1,5 +1,5 @@
 [Unit]
-Description=GX6 Sentinel media agent (service health + VPN profiles)
+Description=Guard GX6 media agent (service health + VPN profiles)
 After=docker.service network-online.target
 Wants=docker.service
 

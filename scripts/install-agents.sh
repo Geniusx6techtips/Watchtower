@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
-# GX6 Sentinel — manager-agent installer (one LXC per agent).
+# Guard GX6 — manager-agent installer (one LXC per agent).
 # Run as root ON a Proxmox host (not inside an LXC):
 #   bash scripts/install-agents.sh --agent service-manager [--wt-url http://<watchtower-ip>:8123]
 #   bash scripts/install-agents.sh --all --wt-url http://<watchtower-ip>:8123
 #
 # Agents (each its own Debian 12 LXC, 1 CPU / 512 MB / 4 GB, reporting to
-# GX6 Sentinel every 60 s; read-only — they never reboot, upgrade or delete):
+# Guard GX6 every 60 s; read-only — they never reboot, upgrade or delete):
 #   service-manager  (VMID 121) system health: load, memory, disk, updates, failed units
 #   network-manager  (VMID 122) network + VPN: gateway, DNS, internet, LAN sweep, VPN healing
 #   service-watcher  (VMID 123) service checks: HTTP checks for discovered services
@@ -31,7 +31,7 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "Unknown option: $1" >&2; exit 1;; esac; done
 [ "$ALL" -eq 1 ] && AGENTS=(service-manager network-manager service-watcher)
 [ "${#AGENTS[@]}" -gt 0 ] || { echo "Nothing to do. Use --agent <name> (repeatable) or --all." >&2; exit 1; }
-[ -n "$WT_URL" ] || { echo "Missing --wt-url (e.g. http://192.168.1.40:8123). The agents report to GX6 Sentinel at this URL." >&2; exit 1; }
+[ -n "$WT_URL" ] || { echo "Missing --wt-url (e.g. http://192.168.1.40:8123). The agents report to Guard GX6 at this URL." >&2; exit 1; }
 
 say() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
@@ -111,5 +111,5 @@ for AGENT in "${AGENTS[@]}"; do
   rm -rf "$WORK"
 done
 echo ""
-echo "Manager agents done. They appear on the GX6 Sentinel dashboard once they"
+echo "Manager agents done. They appear on the Guard GX6 dashboard once they"
 echo "post their first report (about a minute after starting)."

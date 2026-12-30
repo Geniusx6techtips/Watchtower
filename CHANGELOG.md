@@ -1,12 +1,45 @@
-# Changelog — GX6 Sentinel Android app
+# Changelog — Guard GX6 Android app
 
 Created by GeniusX6 (Adhip Pandey). Free and unlimited.
 
-This changelog covers the **Android app** (`android/`). The Watch
-Tower server/backend (dashboard, agents, installer) is versioned and
+This changelog covers the **Android app** (`android/`). The Guard
+GX6 server/backend (dashboard, agents, installer) is versioned and
 deployed separately — an Android app update never changes your
 server, and a server update never changes the app. See
 [`RELEASING.md`](RELEASING.md) for how Android releases are published.
+
+## 2.5.0 — 30 Dec 2026
+
+Same app, new name: **Guard GX6** (formerly GX6 Sentinel) — same
+features, settings and icon, tidier everywhere. Professional polish
+release; your server address, PIN and settings are kept and updates
+keep working as before.
+
+- GX design system applied consistently: top/bottom bars, cards,
+  buttons, type scale and spacing now match every GX6 app
+  (GX black, GX red primary, GX green healthy).
+- Light, dark and system themes (More → Settings → Appearance).
+  Dark stays the default.
+- One-time tips on each screen: tap "Got it" to dismiss for good,
+  or "Show next time" to see it again next launch. Bring them back
+  any time with "Show tips again".
+- Clearer states: skeleton loading, friendly empty screens with a
+  next step, plain-English errors, and an offline banner that says
+  when data was last updated instead of dressing stale numbers as live.
+- Accessibility: 48dp minimum touch targets (52dp primary buttons),
+  headings and labels for screen readers, AA contrast, and subtle
+  animations that respect reduce-motion.
+- Settings tidied into Connection / Security / Appearance & tips,
+  with a clear About section (version, What's new, licences).
+- The web dashboard gets the same polish: GX tokens, light/dark/
+  system theme, one-time tips, offline banner, 48px targets.
+- Nothing else changed: Overview, Fleet, Media & VPN, Home, More,
+  shell and power actions, fingerprint lock, background alerts,
+  widget and the in-app updater (same
+  watchtower-vX.Y.Z-release.apk asset) all work as before.
+  This updates the Android app and dashboard files only — your
+  Guard GX6 server/backend is not deployed or changed by this
+  release.
 
 ## 2.4.0 — 29 Dec 2026
 

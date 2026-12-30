@@ -1,12 +1,12 @@
-// GX6 Sentinel — in-app updater, network + download (v2.4.0).
+// Guard GX6 — in-app updater, network + download (v2.4.0).
 //
-// Checks GitHub Releases for a newer GX6 Sentinel Android app and
+// Checks GitHub Releases for a newer Guard GX6 Android app and
 // downloads the APK. Framework only (HttpURLConnection), no
 // third-party dependencies (Kotlin stdlib only, Apache-2.0). The pure parsing/comparison logic is in
 // UpdateLogic.kt. Installing is done by Android's own installer
 // prompt — a sideloaded app cannot install silently, so the user
 // always taps Install once. This updates the Android app only; the
-// GX6 Sentinel server/backend is updated separately (see RELEASING.md).
+// Guard GX6 server/backend is updated separately (see RELEASING.md).
 // Copyright (c) 2026 GeniusX6 (Adhip Pandey) — free, unlimited.
 package com.geniusx6.watchtower
 
@@ -39,7 +39,7 @@ object Updater {
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 // GitHub requires a User-Agent; no personal data in it.
-                setRequestProperty("User-Agent", "WatchTower/$currentVersion")
+                setRequestProperty("User-Agent", "GuardGX6/$currentVersion")
             }
             when (val code = conn.responseCode) {
                 in 200..299 -> {
@@ -57,7 +57,7 @@ object Updater {
                     rateLimited = true
                 )
                 404 -> UpdateCheck.Err(
-                    "No GX6 Sentinel release found on GitHub yet. Try again later."
+                    "No Guard GX6 release found on GitHub yet. Try again later."
                 )
                 else -> UpdateCheck.Err(
                     "Couldn't check for updates — GitHub answered $code. Try again later."
@@ -92,7 +92,7 @@ object Updater {
                 connectTimeout = 15_000
                 readTimeout = 30_000
                 instanceFollowRedirects = true // GitHub redirects to storage
-                setRequestProperty("User-Agent", "WatchTower")
+                setRequestProperty("User-Agent", "GuardGX6")
                 setRequestProperty("Accept", "application/octet-stream")
             }
             if (conn.responseCode !in 200..299) return null
@@ -117,7 +117,7 @@ object Updater {
                     }
                 }
             }
-            // Sanity: a real GX6 Sentinel APK is far bigger than this,
+            // Sanity: a real Guard GX6 APK is far bigger than this,
             // and when GitHub told us the size it must match exactly.
             if (done < 100_000) return null
             if (asset.sizeBytes > 0 && done != asset.sizeBytes) return null

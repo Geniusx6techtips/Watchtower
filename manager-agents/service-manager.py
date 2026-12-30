@@ -5,9 +5,9 @@
 Polls every 60s:
   - Node Exporter on the primary node (NODE_EXPORTER): load, memory,
     disk, apt pending, failed systemd units.
-  - GX6 Sentinel state: both nodes online, stopped guests, HA memory,
+  - Guard GX6 state: both nodes online, stopped guests, HA memory,
     HA online, backups.
-Writes /var/lib/managers/service.json and POSTs it to GX6 Sentinel.
+Writes /var/lib/managers/service.json and POSTs it to Guard GX6.
 Read-only: it never reboots, upgrades, restarts, or deletes anything.
 """
 import re
@@ -108,10 +108,10 @@ def check():
         if failed:
             down.append("Failed systemd units on %s: %s" % (NODE, ", ".join(failed[:5])))
 
-    # --- GX6 Sentinel state (nodes, guests, HA) ---
+    # --- Guard GX6 state (nodes, guests, HA) ---
     status, state = wt_state()
     if status != 200:
-        down.append("GX6 Sentinel state unreachable")
+        down.append("Guard GX6 state unreachable")
         checks["watchtower"] = {"ok": False}
     else:
         checks["watchtower"] = {"ok": True}

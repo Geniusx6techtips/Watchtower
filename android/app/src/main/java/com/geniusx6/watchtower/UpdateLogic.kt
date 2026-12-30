@@ -1,4 +1,4 @@
-// GX6 Sentinel — in-app updater, pure logic (v2.4.0).
+// Guard GX6 — in-app updater, pure logic (v2.4.0).
 //
 // Version comparison, GitHub "latest release" JSON parsing, Android
 // APK asset selection and release-notes summarising. Deliberately
@@ -53,10 +53,10 @@ object UpdateLogic {
     fun isNewer(latest: String, current: String): Boolean =
         (compareVersions(latest, current) ?: 0) > 0
 
-    // Pick ONLY the GX6 Sentinel Android APK. This repo's releases can
+    // Pick ONLY the Guard GX6 Android APK. This repo's releases can
     // carry other assets (checksums, server archives, …), so unlike a
     // single-app repo there is no "any .apk" fallback: the asset must
-    // be named like a GX6 Sentinel APK. Preference order matches the
+    // be named like a Guard GX6 APK. Preference order matches the
     // existing release naming:
     //   1. watchtower-vX.Y.Z-release.apk  (versioned releases, v2.3.0+)
     //   2. WatchTower.apk                 (the CI "apk-latest" name)

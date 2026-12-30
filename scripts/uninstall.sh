@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
-# GX6 Sentinel — uninstall.
+# Guard GX6 — uninstall.
 # Run as root ON a Proxmox host (not inside an LXC):
 #   bash scripts/uninstall.sh [--vmid 120] [--with-agents] [--yes]
 #
-# Destroys the GX6 Sentinel LXC (found by hostname "watchtower" unless
+# Destroys the Guard GX6 LXC (found by hostname "watchtower" unless
 # --vmid is given). With --with-agents it also destroys the three manager
 # agent LXCs (service-manager 121, network-manager 122, service-watcher 123).
 # Asks for confirmation before destroying anything, unless --yes.
@@ -60,4 +60,4 @@ for T in "${TARGETS[@]}"; do
   echo "Destroyed LXC $T."
 done
 echo ""
-echo "Uninstalled. GX6 Sentinel is gone from this host."
+echo "Uninstalled. Guard GX6 is gone from this host."

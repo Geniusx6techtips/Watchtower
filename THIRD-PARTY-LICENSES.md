@@ -1,6 +1,6 @@
-# Third-party licences — GX6 Sentinel
+# Third-party licences — Guard GX6
 
-Created by GeniusX6 (Adhip Pandey). GX6 Sentinel itself is MIT-licensed
+Created by GeniusX6 (Adhip Pandey). Guard GX6 itself is MIT-licensed
 (see [`LICENSE`](LICENSE)).
 
 The Android app has no third-party dependencies beyond the **Kotlin

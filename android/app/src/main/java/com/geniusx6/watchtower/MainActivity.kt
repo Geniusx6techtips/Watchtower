@@ -1,4 +1,4 @@
-// GX6 Sentinel — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
+// Guard GX6 — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 package com.geniusx6.watchtower
 
 import android.app.Activity
@@ -36,26 +36,33 @@ import java.util.Locale
 import kotlin.concurrent.thread
 
 /**
- * GX6 Sentinel — all-in-one Android app for your Proxmox homelab.
- * Built by GeniusX6 (Adhip Pandey). GX design system: red #E5322D
- * (brand / primary action), green #2ECC71 (healthy / go), black surfaces.
- * Talks to your own GX6 Sentinel server (/wt/api/state). No account, no cloud.
+ * Guard GX6 — all-in-one Android app for your Proxmox homelab.
+ * Built by GeniusX6 (Adhip Pandey). GX design system (DESIGN.md):
+ * gx-red-strong #D81F26 primary, gx-green #22C55E healthy/go,
+ * gx-black #070A12 surfaces, full light palette in Settings.
+ * Talks to your own Guard GX6 server (/wt/api/state). No account, no cloud.
  * Tabs: Overview · Fleet · Media & VPN · Home · More (Discovery/Insights/Settings)
- * v2.4.0: in-app updater (GitHub Releases), same way as every GX6 app.
+ * v2.5.0: professional polish — GX tokens, light+dark, one-time tips,
+ * loading/empty/error/offline states, 48dp targets. Updater as v2.4.0.
  * It updates this Android app only — the server/backend is separate.
  */
 class MainActivity : Activity() {
-    // GX design tokens — GeniusX6 (Adhip Pandey)
-    private val bg = Color.parseColor("#050505")        // GX black
-    private val card = Color.parseColor("#12161C")      // raised surface
-    private val surface = Color.parseColor("#1A2029")   // secondary button / tile
-    private val line = Color.parseColor("#2A3342")
-    private val fg = Color.parseColor("#F2F5F3")
-    private val muted = Color.parseColor("#AEB8B2")     // AA on GX black
-    private val accent = Color.parseColor("#E5322D")    // GX red
-    private val accentDark = Color.parseColor("#B71C1C")
-    private val green = Color.parseColor("#2ECC71")     // GX green
-    private val amber = Color.parseColor("#F5A623")     // warnings only
+    // GX design tokens (gx-design-system/DESIGN.md) — GeniusX6
+    // (Adhip Pandey). Dark is the default; applyTheme() swaps in the
+    // light palette (DESIGN.md section 12) before the shell is built.
+    private var bg = Color.parseColor("#070A12")        // surface-0 / gx-black
+    private var barBg = Color.parseColor("#0D1219")     // surface-1 (bars)
+    private var card = Color.parseColor("#11161F")      // surface-2 (cards)
+    private var surface = Color.parseColor("#1A2230")   // surface-3 (buttons)
+    private var line = Color.parseColor("#232D3D")      // stroke
+    private var fg = Color.parseColor("#F2F5F9")        // text-primary
+    private var muted = Color.parseColor("#A8B3C2")     // text-secondary, AA+
+    private var accent = Color.parseColor("#D81F26")    // gx-red-strong (AA fill)
+    private var accentDark = Color.parseColor("#B71C1C")
+    private var danger = Color.parseColor("#FF3B30")    // danger text on black
+    private var green = Color.parseColor("#22C55E")     // gx-green / success
+    private var amber = Color.parseColor("#FACC15")     // warning
+    private var lightTheme = false
     private val prefs by lazy { getSharedPreferences("watchtower", MODE_PRIVATE) }
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var content: LinearLayout
@@ -68,6 +75,9 @@ class MainActivity : Activity() {
     private var shellOut: String = ""  // "node:<name>" or "guest:<key>"
     private var polling = false
     private var animateNext = true  // fade/slide on tab change only, never on the 10s poll
+    private var offline = false     // last poll failed but stale data is on screen
+    private var lastOkMs = 0L
+    private val tipsHiddenThisSession = mutableSetOf<String>()
     // v2.4.0 updater: own thread so a check/download never queues
     // behind (or blocks) dashboard polling, shell or power actions.
     private val updateIo = Executors.newSingleThreadExecutor()
@@ -84,11 +94,59 @@ class MainActivity : Activity() {
     private fun server(): String = prefs.getString("server", "")!!.trimEnd('/')
     private fun api(path: String) = server() + "/wt/api" + path
 
+    // ---------- appearance: GX dark (default) / light / system ----------
+    private fun applyTheme() {
+        val systemDark = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        lightTheme = ThemeLogic.isLight(prefs.getString("theme_mode", ThemeLogic.DARK), systemDark)
+        if (lightTheme) {
+            bg = Color.parseColor("#F7F8FA"); barBg = Color.WHITE
+            card = Color.WHITE; surface = Color.parseColor("#EEF1F5")
+            line = Color.parseColor("#D9DEE7"); fg = Color.parseColor("#111827")
+            muted = Color.parseColor("#475569"); accent = Color.parseColor("#B91C1C")
+            accentDark = Color.parseColor("#991B1B"); danger = Color.parseColor("#B91C1C")
+            green = Color.parseColor("#15803D"); amber = Color.parseColor("#A16207")
+        }
+        window.statusBarColor = bg; window.navigationBarColor = barBg
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = if (lightTheme)
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
+    }
+
+    private fun reduceMotion(): Boolean = try {
+        android.provider.Settings.Global.getFloat(
+            contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    } catch (e: Exception) { false }
+
+    // ---------- one-time tips: Got it (forever) / Show next time ----------
+    private fun tipView(screen: String, refresh: () -> Unit): View? {
+        val tip = Tips.forScreen(screen) ?: return null
+        val done = prefs.getStringSet("tips_done", emptySet()) ?: emptySet()
+        if (!Tips.shouldShow(screen, done, tipsHiddenThisSession)) return null
+        return cardView {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat(); setColor(card)
+                setStroke(dp(1), green)
+            }
+            addView(tv("💡 ${tip.title}", 15f, fg, true))
+            addView(tv(tip.body, 14f, muted))
+            val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
+            row.addView(btn("Got it", primary = true) {
+                val next = (prefs.getStringSet("tips_done", emptySet()) ?: emptySet()).toMutableSet()
+                next.add(screen); prefs.edit().putStringSet("tips_done", next).apply(); refresh()
+            })
+            row.addView(btn("Show next time") { tipsHiddenThisSession.add(screen); refresh() })
+            addView(row)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= 33)
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1)
         CheckJobService.schedule(this)
+        applyTheme()
         buildShell()
         if (server().isEmpty()) showConnect(firstRun = true) else { render(); poll() }
         if (prefs.getBoolean("biometric_lock", false)) biometricUnlock()
@@ -112,7 +170,7 @@ class MainActivity : Activity() {
             } else if (file != null) {
                 setUpdateStatus(
                     "Update downloaded, but Android still needs your OK to let " +
-                        "GX6 Sentinel install it. Tap \u201cCheck for updates\u201d and try again " +
+                        "Guard GX6 install it. Tap \u201cCheck for updates\u201d and try again " +
                         "when you're ready."
                 )
                 toast("Install not allowed yet, so the update was not installed.")
@@ -129,7 +187,7 @@ class MainActivity : Activity() {
     private fun biometricUnlock() {
         try {
             val prompt = android.hardware.biometrics.BiometricPrompt.Builder(this)
-                .setTitle("GX6 Sentinel locked")
+                .setTitle("Guard GX6 locked")
                 .setSubtitle("Fingerprint to open — shell & power actions inside")
                 .setNegativeButton("Cancel", mainExecutor) { _, _ -> finish() }
                 .build()
@@ -157,20 +215,23 @@ class MainActivity : Activity() {
         }
         header.addView(EyeView())
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
-        titles.addView(tv("GX6 SENTINEL", 20f, fg, true).apply { letterSpacing = 0.12f })
-        titles.addView(tv("by GeniusX6 (Adhip Pandey)", 11f, green, true).apply { letterSpacing = 0.08f })
+        titles.addView(tv("GUARD GX6", 20f, fg, true).apply { letterSpacing = 0.12f; heading() })
+        titles.addView(tv("by GeniusX6 (Adhip Pandey)", 12f, green, true).apply { letterSpacing = 0.08f })
         header.addView(titles)
         header.addView(Space(this), LinearLayout.LayoutParams(0, 1, 1f))
         header.addView(btn("↻ Refresh") { poll(once = true) }.apply { contentDescription = "Refresh now" })
         root.addView(header)
-        statusLine = tv(if (server().isEmpty()) "Not connected yet" else server(), 12f, muted)
+        statusLine = tv(if (server().isEmpty()) "Not connected yet" else server(), 13f, muted).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
         statusLine.setPadding(dp(16), 0, dp(16), dp(8)); root.addView(statusLine)
         val scroll = ScrollView(this)
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(4), dp(14), dp(20)) }
+        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
         scroll.addView(content)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val tabs = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; setBackgroundColor(card)
+            orientation = LinearLayout.HORIZONTAL
+            background = GradientDrawable().apply { setColor(barBg); setStroke(dp(1), line) }
             setPadding(dp(8), dp(8), dp(8), dp(10)); elevation = dp(8).toFloat()
         }
         for ((id, label) in listOf("overview" to "Overview", "fleet" to "Fleet", "media" to "Media", "home" to "Home", "more" to "More")) {
@@ -181,10 +242,10 @@ class MainActivity : Activity() {
                 typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
                 setTextColor(if (selected) Color.WHITE else muted)
                 contentDescription = "$label tab" + if (selected) ", selected" else ""
-                isSelected = selected
+                isSelected = selected; isFocusable = true
                 background = ripple(GradientDrawable().apply {
                     cornerRadius = dp(999).toFloat()
-                    if (selected) { orientation = GradientDrawable.Orientation.LEFT_RIGHT; setColors(intArrayOf(accent, accentDark)) }
+                    if (selected) setColor(accent)
                     else setColor(Color.TRANSPARENT)
                 }, if (selected) Color.WHITE else green)
                 setOnClickListener { if (tab != id) { tab = id; detail = null; animateNext = true; buildShell(); render() } }
@@ -203,7 +264,7 @@ class MainActivity : Activity() {
             try {
                 val s = JSONObject(http("GET", api("/state"), null))
                 runOnUiThread {
-                    state = s
+                    state = s; offline = false; lastOkMs = System.currentTimeMillis()
                     val sm = s.optJSONObject("summary")
                     statusLine.text = "● Connected · ${server()} · health ${sm?.optInt("health", -1)}% · " +
                         SimpleDateFormat("h:mm:ss a", Locale.getDefault()).format(Date())
@@ -211,9 +272,10 @@ class MainActivity : Activity() {
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    statusLine.text = "● Can't reach ${server()} — check Wi-Fi / Tailscale, then Refresh"
-                    statusLine.setTextColor(accent)
-                    if (state == null) renderError(e.message ?: "connection failed")
+                    offline = true
+                    statusLine.text = "● Offline — can't reach ${server()} · check Wi-Fi / Tailscale, then Refresh"
+                    statusLine.setTextColor(danger)
+                    if (state == null) renderError(e.message ?: "connection failed") else render()
                 }
             }
             if (!once && polling) handler.postDelayed({ poll() }, 10_000)
@@ -246,20 +308,21 @@ class MainActivity : Activity() {
     // ---------- connect / setup prompt ----------
     private fun showConnect(firstRun: Boolean = false) {
         content.removeAllViews()
+        tipView("connect") { showConnect(firstRun) }?.let { content.addView(it) }
         content.addView(cardView {
-            addView(tv(if (firstRun) "Welcome to GX6 Sentinel 👁" else "Connect to your server", 20f, fg, true))
+            addView(tv(if (firstRun) "Welcome to Guard GX6 👁" else "Connect to your server", 20f, fg, true))
             addView(tv("One app for your whole Proxmox homelab: nodes, guests, media & VPN, " +
                 "Home Assistant, discovery, backups and alerts.\n\n" +
-                "1. GX6 Sentinel must be installed on your Proxmox (one command, below).\n" +
+                "1. Guard GX6 must be installed on your Proxmox (one command, below).\n" +
                 "2. Enter its address — home Wi-Fi: http://<lxc-ip>:8123\n" +
                 "   Away from home: your Tailscale address, e.g. http://100.x.x.x:8123\n" +
                 "3. Tap Test & connect. That's it — no account, nothing leaves your network.", 14f, muted))
             val input = EditText(this@MainActivity).apply {
                 hint = "http://<server-ip>:8123"; setText(server().ifEmpty { "http://" })
                 setTextColor(fg); setHintTextColor(muted); inputType = InputType.TYPE_TEXT_VARIATION_URI
-                contentDescription = "GX6 Sentinel server address"
-                minHeight = dp(52); setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(bg); setStroke(dp(1), line) }
+                contentDescription = "Guard GX6 server address"
+                minHeight = dp(56); textSize = 16f; setPadding(dp(16), dp(12), dp(16), dp(12))
+                background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(if (lightTheme) surface else bg); setStroke(dp(1), line) }
             }
             addView(input)
             addView(btn("Test & connect", primary = true) {
@@ -285,7 +348,7 @@ class MainActivity : Activity() {
                     }
                 }
             })
-            addView(tv("No GX6 Sentinel yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
+            addView(tv("No Guard GX6 yet? Run this ONE command as root on your Proxmox host:", 14f, fg, true))
             val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
             addView(tv(cmd, 12f, green))
             addView(btn("📦 Full install guide — what & how") { showInstallGuide() })
@@ -303,9 +366,9 @@ class MainActivity : Activity() {
         content.removeAllViews()
         val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
         content.addView(cardView {
-            addView(tv("📦 Install GX6 Sentinel on Proxmox", 20f, fg, true))
+            addView(tv("📦 Install Guard GX6 on Proxmox", 20f, fg, true))
             addView(tv("WHAT one command installs — everything necessary:\n" +
-                "• GX6 Sentinel server (its own LXC, dashboard + this app's backend)\n" +
+                "• Guard GX6 server (its own LXC, dashboard + this app's backend)\n" +
                 "• service-manager agent LXC — system health, updates, failed units\n" +
                 "• network-manager agent LXC — gateway/DNS/internet/VPN healing\n" +
                 "• service-watcher agent LXC — checks every discovered service\n" +
@@ -313,7 +376,7 @@ class MainActivity : Activity() {
                 "HOW — 3 steps, about 5 minutes:\n" +
                 "1. On a computer/phone browser open your Proxmox: https://<proxmox-ip>:8006 and log in as root.\n" +
                 "2. Left side: Datacenter → your node → Shell. Paste the one command below and press Enter.\n" +
-                "3. It asks only optional things (Home Assistant, media/VPN, PIN — Enter skips), shows a summary, you confirm once. It prints your GX6 Sentinel address at the end.\n\n" +
+                "3. It asks only optional things (Home Assistant, media/VPN, PIN — Enter skips), shows a summary, you confirm once. It prints your Guard GX6 address at the end.\n\n" +
                 "THEN CONNECT THIS APP:\n" +
                 "• Home Wi-Fi: enter http://<printed-ip>:8123 → Test & connect.\n" +
                 "• Away from home: turn Tailscale on, use http://100.x.x.x:8123.\n\n" +
@@ -324,7 +387,7 @@ class MainActivity : Activity() {
                 "OPTIONAL EXTRAS (dashboard → Insights → Setup, Test button each):\n" +
                 "• Home Assistant: long-lived token (HA → Profile → Security).\n" +
                 "• Media/VPN: media agent on your Docker media host for Fix-all + VPN control.\n\n" +
-                "TROUBLE? App can't connect = check same Wi-Fi or Tailscale on, IP correct, port 8123, GX6 Sentinel LXC running in Proxmox.", 14f, muted))
+                "TROUBLE? App can't connect = check same Wi-Fi or Tailscale on, IP correct, port 8123, Guard GX6 LXC running in Proxmox.", 14f, muted))
             addView(tv(cmd, 12f, green))
             addView(btn("Copy the one install command", primary = true) { copy(cmd); toast("Copied — paste in Proxmox: node → Shell") })
             addView(btn("I installed it — connect now") { showConnect() })
@@ -336,7 +399,9 @@ class MainActivity : Activity() {
     private fun render() {
         val s = state ?: run { if (server().isNotEmpty()) renderLoading(); return }
         content.removeAllViews()
+        if (offline) content.addView(offlineBanner())
         if (detail != null) { renderDetail(s); return }
+        tipView(tab) { render() }?.let { content.addView(it) }
         when (tab) {
             "overview" -> renderOverview(s)
             "proxmox" -> renderProxmox(s)
@@ -345,12 +410,12 @@ class MainActivity : Activity() {
             "home" -> renderHome(s)
             else -> renderMore(s)
         }
-        if (animateNext) {  // gentle stagger on navigation; poll re-renders stay still
+        if (animateNext) {  // subtle fade + 8dp rise on navigation only
             animateNext = false
-            for (i in 0 until minOf(content.childCount, 8)) {
+            if (!reduceMotion()) for (i in 0 until minOf(content.childCount, 8)) {
                 val v = content.getChildAt(i)
-                v.alpha = 0f; v.translationY = dp(14).toFloat()
-                v.animate().alpha(1f).translationY(0f).setDuration(260).setStartDelay(i * 35L).start()
+                v.alpha = 0f; v.translationY = dp(8).toFloat()
+                v.animate().alpha(1f).translationY(0f).setDuration(200).setStartDelay(i * 30L).start()
             }
         }
     }
@@ -363,32 +428,71 @@ class MainActivity : Activity() {
             addView(ProgressBar(this@MainActivity).apply {
                 isIndeterminate = true
                 indeterminateTintList = ColorStateList.valueOf(green)
-                contentDescription = "Loading"
+                contentDescription = "Loading your homelab"
                 layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { setMargins(0, dp(10), 0, dp(6)) }
             })
-            addView(tv("Loading your homelab…", 16f, fg, true).apply { gravity = Gravity.CENTER })
-            addView(tv("Contacting ${server()}", 13f, muted).apply { gravity = Gravity.CENTER })
+            addView(tv("Loading your homelab…", 17f, fg, true).apply { gravity = Gravity.CENTER; heading() })
+            addView(tv("Contacting ${server()} — if this takes a while, check Wi-Fi or Tailscale.", 13f, muted)
+                .apply { gravity = Gravity.CENTER })
         })
+        // Skeleton cards so the layout does not jump when data lands.
+        repeat(3) {
+            content.addView(cardView {
+                contentDescription = "Loading"
+                listOf(0.55f, 0.85f, 0.4f).forEach { frac ->
+                    addView(View(this@MainActivity).apply {
+                        background = GradientDrawable().apply {
+                            cornerRadius = dp(6).toFloat(); setColor(surface)
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            (resources.displayMetrics.widthPixels * frac).toInt(), dp(14)
+                        ).apply { setMargins(0, dp(5), 0, dp(5)) }
+                    })
+                }
+            })
+        }
     }
-    private fun emptyCard(title: String, body: String) = cardView {
-        addView(tv(title, 15f, fg, true))
-        addView(tv(body, 13f, muted))
+    private fun emptyCard(title: String, body: String, actionLabel: String? = null,
+                          action: (() -> Unit)? = null) = cardView {
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(tv("◎", 28f, muted, true).apply {
+            gravity = Gravity.CENTER; contentDescription = null
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        })
+        addView(tv(title, 16f, fg, true).apply { gravity = Gravity.CENTER; heading() })
+        addView(tv(body, 14f, muted).apply { gravity = Gravity.CENTER })
+        if (actionLabel != null && action != null) addView(btn(actionLabel, primary = true) { action() })
+    }
+    private fun offlineBanner(): View = cardView {
+        background = GradientDrawable().apply {
+            cornerRadius = dp(16).toFloat(); setColor(card); setStroke(dp(1), amber)
+        }
+        val seen = if (lastOkMs > 0) "Last updated " +
+            SimpleDateFormat("h:mm:ss a", Locale.getDefault()).format(Date(lastOkMs)) + ". " else ""
+        addView(tv("⚠ Offline — showing last known data", 15f, fg, true))
+        addView(tv(seen + "Guard GX6 can't reach ${server()} right now. " +
+            "Check Wi-Fi (or Tailscale away from home), then tap Refresh. " +
+            "Numbers below may be stale, not live.", 13f, muted))
+        addView(btn("Retry now", primary = true) { poll(once = true) })
     }
     private fun renderError(msg: String) {
         content.removeAllViews()
         content.addView(cardView {
-            addView(tv("⚠ Can't reach GX6 Sentinel", 18f, accent, true))
-            addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), server address right, GX6 Sentinel LXC running.", 14f, muted))
+            addView(tv("⚠ Can't reach Guard GX6", 18f, danger, true).apply { heading() })
+            addView(tv("$msg\n\nCheck: phone on home Wi-Fi (or Tailscale on), " +
+                "server address right, Guard GX6 LXC running in Proxmox.", 14f, muted))
             addView(btn("Retry", primary = true) { poll(once = true) })
             addView(btn("Change server address") { showConnect() })
             addView(btn("📦 Proxmox install guide") { showInstallGuide() })
         })
+        content.addView(section("App updates"))
+        content.addView(updateCard())
     }
 
     private fun renderOverview(s: JSONObject) {
         val sm = s.optJSONObject("summary") ?: JSONObject()
         val health = sm.optInt("health", 0)
-        val hColor = if (health >= 85) green else if (health >= 60) amber else accent
+        val hColor = when (HealthLogic.band(health)) { "healthy" -> green; "warning" -> amber; else -> danger }
         // hero: health ring + key numbers, one glance
         content.addView(cardView {
             val row = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -396,7 +500,7 @@ class MainActivity : Activity() {
             val col = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, 0, 0) }
             col.addView(tv("${sm.optInt("running")}/${sm.optInt("guests")} guests up", 18f, fg, true))
             col.addView(tv("${sm.optInt("nodes_online")}/${sm.optInt("nodes")} nodes online", 14f, muted))
-            col.addView(tv("${sm.optInt("crit")} critical · ${sm.optInt("warn")} warnings", 14f, if (sm.optInt("crit") > 0) accent else muted))
+            col.addView(tv("${sm.optInt("crit")} critical · ${sm.optInt("warn")} warnings", 14f, if (sm.optInt("crit") > 0) danger else muted))
             col.addView(tv("${sm.optInt("fixes_24h")} auto-fixes today · ${sm.optInt("lan")} LAN devices", 14f, muted))
             row.addView(col); addView(row)
             val btns = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
@@ -409,14 +513,14 @@ class MainActivity : Activity() {
         val ha = s.optJSONObject("ha")
         content.addView(tileRow(
             statTile(if (vpn?.optBoolean("connected") == true) "VPN ✓" else "VPN ✗",
-                vpn?.optJSONObject("exit")?.optString("city") ?: "media", if (vpn?.optBoolean("connected") == true) green else accent) { tab = "media"; buildShell(); render() },
+                vpn?.optJSONObject("exit")?.optString("city") ?: "media", if (vpn?.optBoolean("connected") == true) green else danger) { tab = "media"; buildShell(); render() },
             statTile(if (ha?.optBoolean("online") == true) "Home ✓" else "Home ✗",
-                "${ha?.optInt("lights_on")} lights on", if (ha?.optBoolean("online") == true) green else accent) { tab = "home"; buildShell(); render() },
+                "${ha?.optInt("lights_on")} lights on", if (ha?.optBoolean("online") == true) green else danger) { tab = "home"; buildShell(); render() },
             statTile("${arr(s, "discovered").size}", "services found", fg) { tab = "more"; buildShell(); render() }
         ))
         // nodes visual — tap for deep dive
         content.addView(section("Nodes — tap to deep-dive"))
-        if (arr(s, "nodes").isEmpty()) content.addView(emptyCard("No nodes yet", "Proxmox nodes appear here once GX6 Sentinel can reach them. Check the server setup in More."))
+        if (arr(s, "nodes").isEmpty()) content.addView(emptyCard("No nodes yet", "Proxmox nodes appear here once Guard GX6 can reach them. Check the server setup in More.", "Open More") { tab = "more"; buildShell(); render() })
         arr(s, "nodes").forEach { n -> content.addView(nodeCard(n)) }
         // guests grid — tap tile for deep dive
         content.addView(section("Guests — tap to deep-dive"))
@@ -449,14 +553,14 @@ class MainActivity : Activity() {
             val ramPct = if (n.optLong("maxmem") > 0) (n.optLong("mem") * 100 / n.optLong("maxmem")).toInt() else 0
             val disk = (n.optDouble("rootfs") * 100).toInt()
             addView(tv("CPU $cpu%  ·  RAM ${gb(n.optLong("mem"))}/${gb(n.optLong("maxmem"))} GB ($ramPct%)  ·  Disk $disk%  ·  Up ${uptime(n.optLong("uptime"))}", 13f, muted))
-            addView(tv("CPU", 11f, muted)); addView(bar(cpu))
-            addView(tv("RAM", 11f, muted)); addView(bar(ramPct))
+            addView(tv("CPU", 12f, muted)); addView(bar(cpu))
+            addView(tv("RAM", 12f, muted)); addView(bar(ramPct))
             val hist = n.optJSONArray("cpu_hist")
             if (hist != null && hist.length() > 1) {
-                addView(tv("CPU history", 11f, muted))
-                addView(SparkView((0 until hist.length()).map { hist.optDouble(it).toFloat() }, accent))
+                addView(tv("CPU history", 12f, muted))
+                addView(SparkView((0 until hist.length()).map { hist.optDouble(it).toFloat() }, danger))
             }
-        } else addView(tv("Not answering — guests on this node are unreachable.", 13f, accent))
+        } else addView(tv("Not answering — guests on this node are unreachable.", 13f, danger))
         contentDescription = "Node ${n.optString("name")}, ${if (online) "online" else "offline"}. Tap for detail"
         setOnClickListener { detail = "node:" + n.optString("name"); animateNext = true; render() }
     }
@@ -465,11 +569,11 @@ class MainActivity : Activity() {
         val running = g.optString("status") == "running"
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(10), dp(12), dp(10))
-            elevation = dp(3).toFloat(); minimumHeight = dp(88)
+            minimumHeight = dp(88); isFocusable = true
             background = ripple(GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat(); setColor(card)
-                setStroke(dp(2), if (running) green else accent)
-            }, if (running) green else accent)
+                cornerRadius = dp(16).toFloat(); setColor(card)
+                setStroke(dp(1), if (running) green else danger)
+            }, if (running) green else danger)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
             contentDescription = "Guest ${g.optString("name")}, ${g.optString("status")}. Tap for detail"
             setOnClickListener { detail = "guest:" + g.optString("key"); animateNext = true; render() }
@@ -512,9 +616,9 @@ class MainActivity : Activity() {
                     "Disk ${gb(g.optLong("disk"))}/${gb(g.optLong("maxdisk"))} GB · ${g.optInt("cores")} cores\n" +
                     "Network ↓${gb(g.optLong("netin"))} GB ↑${gb(g.optLong("netout"))} GB · ping ${String.format("%.0f", g.optDouble("rtt") * 1000)} ms\n" +
                     "Tags: ${g.optString("tags")}", 13f, muted))
-                addView(tv("RAM", 11f, muted))
+                addView(tv("RAM", 12f, muted))
                 addView(bar(if (g.optLong("maxmem") > 0) (g.optLong("mem") * 100 / g.optLong("maxmem")).toInt() else 0))
-                addView(tv("Disk", 11f, muted))
+                addView(tv("Disk", 12f, muted))
                 addView(bar(if (g.optLong("maxdisk") > 0) (g.optLong("disk") * 100 / g.optLong("maxdisk")).toInt() else 0))
             })
             content.addView(cardView {
@@ -704,7 +808,7 @@ class MainActivity : Activity() {
                 background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(bg); setStroke(1, line) }
                 setPadding(dp(12), dp(12), dp(12), dp(12))
             })
-            addView(tv("Shell + power actions use your GX6 Sentinel PIN if set (More → Settings). Anyone on your LAN/Tailscale can reach this until a PIN is set.", 11f, amber))
+            addView(tv("Shell + power actions use your Guard GX6 PIN if set (More → Settings). Anyone on your LAN/Tailscale can reach this until a PIN is set.", 12f, amber))
         })
     }
     private fun loadPve() {
@@ -783,7 +887,7 @@ class MainActivity : Activity() {
         val vpn = m.optJSONObject("vpn") ?: JSONObject()
         content.addView(cardView {
             addView(tv(if (vpn.optBoolean("connected")) "🛡 VPN connected" else "⚠ VPN NOT connected", 20f,
-                if (vpn.optBoolean("connected")) green else accent, true))
+                if (vpn.optBoolean("connected")) green else danger, true))
             val exit = vpn.optJSONObject("exit")
             addView(tv("${vpn.optString("provider")} · ${vpn.optString("countries")} · health ${vpn.optString("health")}" +
                 (if (exit != null) "\nExit: ${exit.optString("ip")} ${exit.optString("city")} ${exit.optString("country")}" else "") +
@@ -813,7 +917,7 @@ class MainActivity : Activity() {
         val ha = s.optJSONObject("ha") ?: JSONObject()
         content.addView(cardView {
             addView(tv(if (ha.optBoolean("online")) "🏠 Home Assistant online" else "🏠 Home Assistant offline", 19f,
-                if (ha.optBoolean("online")) green else accent, true))
+                if (ha.optBoolean("online")) green else danger, true))
             val w = ha.optJSONObject("weather")
             addView(tv("${ha.optString("location")} · v${ha.optString("version")} · ${ha.optInt("entities")} entities · " +
                 "${ha.optInt("lights_on")} lights on · ${ha.optInt("switches_on")} switches on" +
@@ -845,14 +949,14 @@ class MainActivity : Activity() {
 
     private fun renderMore(s: JSONObject) {
         content.addView(section("Insights"))
-        if (arr(s, "insights").isEmpty()) content.addView(emptyCard("All clear", "No insights right now — GX6 Sentinel will flag anything that needs attention here."))
+        if (arr(s, "insights").isEmpty()) content.addView(emptyCard("All clear", "No insights right now — Guard GX6 will flag anything that needs attention here."))
         arr(s, "insights").forEach { i ->
             content.addView(cardView { addView(tv("${when (i.optString("sev")) { "crit" -> "🔴"; "warn" -> "🟠"; else -> "💡" }} ${i.optString("text")}", 14f, fg)) })
         }
         val disc = arr(s, "discovered")
         content.addView(section("Discovery (${disc.size} services)"))
         content.addView(btn("Scan now", primary = true) { post("/discovery/rescan", JSONObject(), "Scan started") })
-        if (disc.isEmpty()) content.addView(emptyCard("Nothing discovered yet", "Tap Scan now and services on your guests will be found automatically."))
+        if (disc.isEmpty()) content.addView(emptyCard("Nothing discovered yet", "Tap Scan now and services on your guests will be found automatically.", "Scan now") { post("/discovery/rescan", JSONObject(), "Scan started") })
         disc.take(40).forEach { d ->
             content.addView(cardView {
                 val key = d.optString("key", "${d.optString("guest_key")}|${d.optInt("port")}")
@@ -868,13 +972,26 @@ class MainActivity : Activity() {
         }
         content.addView(section("Settings"))
         content.addView(cardView {
-            addView(tv("Server: ${server()}", 14f, fg, true))
+            addView(tv("Connection", 16f, fg, true).apply { heading() })
+            addView(tv("Server: ${server()}", 14f, muted))
             addView(tv("Alerts: background check every ~15 min, notifies if health drops or a guest/VPN goes down. " +
                 "Keep Tailscale on away from home so the app can reach your server.", 13f, muted))
             addView(btn("Change server address") { showConnect() })
+            addView(btn("Open web dashboard") { open(server() + "/wt/") })
             addView(btn("📦 Proxmox install guide") { showInstallGuide() })
+            val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
+            addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
+        })
+        content.addView(cardView {
+            addView(tv("Security", 16f, fg, true).apply { heading() })
+            addView(tv("PIN is sent with protected actions (shell, power, VPN changes) " +
+                "and stored only on this phone. Fingerprint lock guards the whole app.", 13f, muted))
             addView(btn("Set Media PIN") {
-                val input = EditText(this@MainActivity).apply { hint = "4–8 digit PIN"; inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD }
+                val input = EditText(this@MainActivity).apply {
+                    hint = "4–8 digit PIN"; minHeight = dp(56); textSize = 16f
+                    contentDescription = "Media PIN"
+                    inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                }
                 AlertDialog.Builder(this@MainActivity).setTitle("Media PIN")
                     .setMessage("Sent with protected actions (VPN changes). Stored only on this phone.")
                     .setView(input)
@@ -884,11 +1001,30 @@ class MainActivity : Activity() {
             addView(btn(if (prefs.getBoolean("biometric_lock", false)) "🔓 Turn fingerprint lock OFF" else "🔒 Turn fingerprint lock ON") {
                 prefs.edit().putBoolean("biometric_lock", !prefs.getBoolean("biometric_lock", false)).apply(); render()
             })
-            addView(tv("Home-screen widget: long-press home screen → Widgets → GX6 Sentinel (health %, guests, VPN).", 12f, muted))
-            addView(btn("Open web dashboard") { open(server() + "/wt/") })
-            val cmd = "bash -c \"\$(curl -fsSL https://raw.githubusercontent.com/Geniusx6techtips/Watchtower/main/scripts/install.sh)\""
-            addView(btn("Copy Proxmox install command") { copy(cmd); toast("Copied") })
-            addView(tv("GX6 Sentinel v${currentVersion()} · Built by GeniusX6 (Adhip Pandey)", 12f, muted))
+        })
+        content.addView(cardView {
+            addView(tv("Appearance & tips", 16f, fg, true).apply { heading() })
+            val mode = ThemeLogic.normalise(prefs.getString("theme_mode", ThemeLogic.DARK))
+            addView(tv("Theme: ${ThemeLogic.label(mode)}" +
+                if (mode == ThemeLogic.SYSTEM) " (following your phone)" else "", 14f, muted))
+            addView(btn("Theme: ${ThemeLogic.label(mode)} — tap for ${ThemeLogic.label(ThemeLogic.next(mode))}") {
+                prefs.edit().putString("theme_mode", ThemeLogic.next(mode)).apply()
+                applyTheme(); buildShell(); render()
+                toast("Theme: ${ThemeLogic.label(ThemeLogic.next(mode))}")
+            })
+            addView(btn("Show tips again") {
+                prefs.edit().remove("tips_done").apply()
+                tipsHiddenThisSession.clear(); toast("Tips will show again"); render()
+            })
+            addView(tv("Home-screen widget: long-press home screen → Widgets → Guard GX6 (health %, guests, VPN).", 12f, muted))
+        })
+        content.addView(section("About"))
+        content.addView(cardView {
+            addView(tv("Guard GX6 ${currentVersion()}", 16f, fg, true).apply { heading() })
+            addView(tv("Created by GeniusX6 (Adhip Pandey). Free and unlimited.\n" +
+                "Talks only to your own Guard GX6 server — no account, no cloud, no tracking.", 13f, muted))
+            addView(btn("What's new / Changelog") { showChangelog() })
+            addView(btn("Open-source licences") { showLicences() })
         })
         content.addView(section("App updates"))
         content.addView(updateCard())
@@ -900,7 +1036,7 @@ class MainActivity : Activity() {
     // silent unless newer), manual check in Settings, prompt with
     // version + changelog summary, in-app download with progress,
     // then Android's installer. Updates this Android app only; the
-    // GX6 Sentinel server/backend is updated separately.
+    // Guard GX6 server/backend is updated separately.
 
     private fun currentVersion(): String = try {
         @Suppress("DEPRECATION")
@@ -922,12 +1058,12 @@ class MainActivity : Activity() {
      *  What's new. Rebuilt on every render (incl. the 10s poll), so
      *  status text and busy state are kept in fields, not the views. */
     private fun updateCard(): View = cardView {
-        addView(tv("GX6 Sentinel ${currentVersion()}", 16f, fg, true))
-        addView(tv("GX6 Sentinel checks GitHub for a newer Android app in the " +
+        addView(tv("Guard GX6 ${currentVersion()}", 16f, fg, true))
+        addView(tv("Guard GX6 checks GitHub for a newer Android app in the " +
             "background (at most once every 6 hours) and only speaks up when one " +
             "is found. Updates download inside the app; Android then asks you to " +
             "tap Install once — sideloaded apps can't install silently, and " +
-            "that's a good thing. This updates the app only; your GX6 Sentinel " +
+            "that's a good thing. This updates the app only; your Guard GX6 " +
             "server/backend is updated separately.", 13f, muted))
         val status = tv(updateStatusText, 14f, fg).apply {
             setPadding(0, dp(8), 0, dp(3))
@@ -939,22 +1075,20 @@ class MainActivity : Activity() {
         check.isEnabled = !updateBusy
         updateCheckButton = check
         addView(check)
-        addView(btn("What's new / Changelog") { showChangelog() })
-        addView(btn("Open-source licences") { showLicences() })
     }
 
     private fun showLicences() {
         if (isFinishing || isDestroyed) return
         val scroll = ScrollView(this)
         scroll.addView(tv(
-            "GX6 Sentinel by GeniusX6 (Adhip Pandey) is free and unlimited, " +
+            "Guard GX6 by GeniusX6 (Adhip Pandey) is free and unlimited, " +
             "licensed under the MIT licence.\n\n" +
             "This app bundles the Kotlin standard library, Copyright (c) " +
             "2010-2026 JetBrains s.r.o. and Kotlin Programming Language " +
             "contributors, licensed under the Apache License, Version 2.0 " +
             "(https://www.apache.org/licenses/LICENSE-2.0). The full licence " +
             "text is in THIRD-PARTY-LICENSES.md in the source repository.\n\n" +
-            "GX6 Sentinel is an independent, unofficial app. It is not " +
+            "Guard GX6 is an independent, unofficial app. It is not " +
             "containrrr/watchtower (the Docker image updater), not 1Password " +
             "Watchtower, or any other product named Watchtower, and is not " +
             "affiliated with them, or with Apple, Google, Samsung, or the " +
@@ -975,7 +1109,7 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(10), dp(22), dp(6))
         })
         AlertDialog.Builder(this)
-            .setTitle("What's new — GX6 Sentinel ${currentVersion()}")
+            .setTitle("What's new — Guard GX6 ${currentVersion()}")
             .setView(scroll)
             .setPositiveButton("Close", null)
             .show()
@@ -1041,17 +1175,17 @@ class MainActivity : Activity() {
                         when {
                             !UpdateLogic.isNewer(release.version, currentVersion()) ->
                                 setUpdateStatus(
-                                    "You're up to date — GX6 Sentinel ${currentVersion()} " +
+                                    "You're up to date — Guard GX6 ${currentVersion()} " +
                                         "is the latest version."
                                 )
                             release.apk == null -> setUpdateStatus(
-                                "GX6 Sentinel ${release.version} is out, but no Android APK " +
+                                "Guard GX6 ${release.version} is out, but no Android APK " +
                                     "was attached to the release yet. Try again later, or " +
                                     "download it from GitHub Releases."
                             )
                             else -> {
                                 setUpdateStatus(
-                                    "Update available: GX6 Sentinel ${release.version} " +
+                                    "Update available: Guard GX6 ${release.version} " +
                                         "(you have ${currentVersion()})."
                                 )
                                 showUpdatePrompt(release)
@@ -1073,7 +1207,7 @@ class MainActivity : Activity() {
         if (isFinishing || isDestroyed || updateDialogShowing || updateBusy) return
         val notes = UpdateLogic.notesSummary(release.notes)
         val message = buildString {
-            append("You have GX6 Sentinel ${currentVersion()}. ")
+            append("You have Guard GX6 ${currentVersion()}. ")
             append("Version ${release.version} is available.")
             if (notes.isNotBlank()) append("\n\n").append(notes)
             append(
@@ -1084,13 +1218,13 @@ class MainActivity : Activity() {
         }
         updateDialogShowing = true
         AlertDialog.Builder(this)
-            .setTitle("Update available — GX6 Sentinel ${release.version}")
+            .setTitle("Update available — Guard GX6 ${release.version}")
             .setMessage(message)
             .setPositiveButton("Download & install") { _, _ -> downloadAndInstall(release) }
             .setNegativeButton("Later") { _, _ ->
                 prefs.edit().putString("dismissed_update_version", release.version).apply()
                 setUpdateStatus(
-                    "GX6 Sentinel ${release.version} is available whenever you're " +
+                    "Guard GX6 ${release.version} is available whenever you're " +
                         "ready — tap “Check for updates” to get it."
                 )
             }
@@ -1121,13 +1255,13 @@ class MainActivity : Activity() {
             addView(pctLabel)
         }
         val dialog = AlertDialog.Builder(this)
-            .setTitle("Downloading GX6 Sentinel ${release.version}")
+            .setTitle("Downloading Guard GX6 ${release.version}")
             .setView(box)
             .setCancelable(false)
             .setNegativeButton("Cancel") { _, _ -> downloadCancelled = true }
             .create()
         dialog.show()
-        setUpdateStatus("Downloading GX6 Sentinel ${release.version}…")
+        setUpdateStatus("Downloading Guard GX6 ${release.version}…")
 
         // Basename only, whatever the release asset is called.
         val safeName = asset.name.substringAfterLast('/').substringAfterLast('\\')
@@ -1157,7 +1291,7 @@ class MainActivity : Activity() {
                 if (isFinishing || isDestroyed) return@post
                 when {
                     downloadCancelled -> setUpdateStatus(
-                        "Download cancelled. You're still on GX6 Sentinel " +
+                        "Download cancelled. You're still on Guard GX6 " +
                             "${currentVersion()} — tap “Check for updates” any " +
                             "time to try again."
                     )
@@ -1171,7 +1305,7 @@ class MainActivity : Activity() {
                     }
                     canInstallPackages() -> {
                         setUpdateStatus(
-                            "Downloaded GX6 Sentinel ${release.version}. Android's " +
+                            "Downloaded Guard GX6 ${release.version}. Android's " +
                                 "installer is open — tap Install to finish updating."
                         )
                         launchInstaller(file)
@@ -1182,8 +1316,8 @@ class MainActivity : Activity() {
                         // installer — no second download.
                         pendingInstallFile = file
                         setUpdateStatus(
-                            "Downloaded GX6 Sentinel ${release.version}. Android " +
-                                "needs your OK before GX6 Sentinel can install it."
+                            "Downloaded Guard GX6 ${release.version}. Android " +
+                                "needs your OK before Guard GX6 can install it."
                         )
                         showInstallPermissionDialog(release)
                     }
@@ -1201,11 +1335,11 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this)
             .setTitle("One Android OK needed")
             .setMessage(
-                "GX6 Sentinel ${release.version} is downloaded and ready. Android " +
+                "Guard GX6 ${release.version} is downloaded and ready. Android " +
                     "doesn't let apps installed outside Google Play update " +
                     "themselves until you allow it once:\n\n" +
                     "On the next screen, turn on “Allow from this source” for " +
-                    "GX6 Sentinel, then come back — the install will continue " +
+                    "Guard GX6, then come back — the install will continue " +
                     "where it left off. You can turn it off again any time in " +
                     "Android Settings."
             )
@@ -1222,14 +1356,14 @@ class MainActivity : Activity() {
                     awaitingInstallPermission = false
                     setUpdateStatus(
                         "Couldn't open Android Settings from here. Open " +
-                            "Settings → Apps → GX6 Sentinel → Install unknown apps, " +
+                            "Settings → Apps → Guard GX6 → Install unknown apps, " +
                             "allow it, then tap “Check for updates” again."
                     )
                 }
             }
             .setNegativeButton("Not now") { _, _ ->
                 setUpdateStatus(
-                    "GX6 Sentinel ${release.version} is downloaded but not " +
+                    "Guard GX6 ${release.version} is downloaded but not " +
                         "installed. Tap “Check for updates” when you're ready."
                 )
             }
@@ -1244,7 +1378,7 @@ class MainActivity : Activity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 // Belt and braces for installers that read the grant
                 // from ClipData instead of the intent flag.
-                clipData = ClipData.newRawUri("GX6 Sentinel update", uri)
+                clipData = ClipData.newRawUri("Guard GX6 update", uri)
             }
             startActivity(intent)
         } catch (e: Exception) {
@@ -1259,14 +1393,14 @@ class MainActivity : Activity() {
     private companion object {
         // Keep in step with versionName in android/build-apk.sh and
         // android/app/build.gradle.kts (only used if PackageManager fails).
-        const val FALLBACK_VERSION = "2.4.0"
+        const val FALLBACK_VERSION = "2.5.0"
         const val UPDATE_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000 // 6 hours
     }
 
     // ---------- visual widgets: GX eye logo, health ring, CPU sparkline ----------
-    /** GX6 Sentinel eye logo: white eye, GX-red iris, black pupil, green glint. */
+    /** Guard GX6 eye logo: white eye, GX-red iris, black pupil, green glint. */
     inner class EyeView(private val size: Int = dp(44)) : View(this@MainActivity) {
-        init { contentDescription = "GX6 Sentinel eye logo" }
+        init { contentDescription = "Guard GX6 eye logo" }
         override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(size, size)
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
@@ -1322,14 +1456,14 @@ class MainActivity : Activity() {
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
             setPadding(dp(8), dp(12), dp(8), dp(12))
-            elevation = dp(3).toFloat(); minimumHeight = dp(76)
+            minimumHeight = dp(76); isFocusable = true
             contentDescription = "$big, $small. Tap to open"
-            background = ripple(GradientDrawable().apply { cornerRadius = dp(18).toFloat(); setColor(card); setStroke(dp(1), line) }, green)
+            background = ripple(GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(card); setStroke(dp(1), line) }, green)
             layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { setMargins(dp(4), dp(4), dp(4), dp(4)) }
             setOnClickListener { onTap() }
         }
         l.addView(tv(big, 20f, color, true).apply { gravity = Gravity.CENTER })
-        l.addView(tv(small, 11f, muted).apply { gravity = Gravity.CENTER })
+        l.addView(tv(small, 12f, muted).apply { gravity = Gravity.CENTER })
         return l
     }
     private fun tileRow(vararg tiles: View): View {
@@ -1346,9 +1480,12 @@ class MainActivity : Activity() {
     private fun gb(bytes: Long) = String.format(Locale.US, "%.1f", bytes / 1e9)
     private fun uptime(sec: Long) = when { sec > 86400 -> "${sec / 86400}d ${sec % 86400 / 3600}h"; sec > 3600 -> "${sec / 3600}h"; else -> "${sec / 60}m" }
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun TextView.heading(): TextView = apply {
+        if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+    }
     private fun tv(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
-        text = t; textSize = size; setTextColor(color); setPadding(0, dp(3), 0, dp(3))
-        setLineSpacing(0f, 1.18f)
+        text = t; textSize = maxOf(size, 12f); setTextColor(color); setPadding(0, dp(3), 0, dp(3))
+        setLineSpacing(0f, 1.25f)
         if (bold) typeface = Typeface.DEFAULT_BOLD
     }
     private fun ripple(base: GradientDrawable, tint: Int): RippleDrawable {
@@ -1356,16 +1493,18 @@ class MainActivity : Activity() {
         return RippleDrawable(ColorStateList.valueOf(Color.argb(70, Color.red(tint), Color.green(tint), Color.blue(tint))), base, mask)
     }
     private fun btn(label: String, primary: Boolean = false, onClick: () -> Unit) = Button(this).apply {
-        text = label; isAllCaps = false; textSize = 14f
+        text = label; isAllCaps = false; textSize = 15f
         typeface = Typeface.DEFAULT_BOLD
-        minHeight = dp(48); minimumHeight = dp(48)
+        // GX: 52dp primary, 48dp minimum for everything else.
+        minHeight = dp(if (primary) 52 else 48); minimumHeight = dp(if (primary) 52 else 48)
+        minWidth = dp(48); minimumWidth = dp(48)
         setPadding(dp(16), dp(10), dp(16), dp(10))
         contentDescription = label
         setTextColor(if (primary) Color.WHITE else fg)
-        elevation = if (primary) dp(4).toFloat() else 0f
+        elevation = 0f
         background = ripple(GradientDrawable().apply {
-            cornerRadius = dp(14).toFloat()
-            if (primary) { orientation = GradientDrawable.Orientation.LEFT_RIGHT; setColors(intArrayOf(accent, accentDark)) }
+            cornerRadius = dp(12).toFloat()
+            if (primary) setColor(accent)
             else { setColor(surface); setStroke(dp(1), line) }
         }, if (primary) Color.WHITE else green)
         val lp = LinearLayout.LayoutParams(-2, -2); lp.setMargins(0, dp(6), dp(8), dp(2)); layoutParams = lp
@@ -1374,29 +1513,29 @@ class MainActivity : Activity() {
     private fun bar(pct: Int): View {
         val outer = FrameLayout(this).apply {
             contentDescription = "$pct percent used"
-            background = GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(line) }
-            layoutParams = LinearLayout.LayoutParams(-1, dp(8)).apply { setMargins(0, dp(6), 0, dp(6)) }
+            background = GradientDrawable().apply { cornerRadius = dp(999).toFloat(); setColor(surface) }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(6)).apply { setMargins(0, dp(6), 0, dp(6)) }
         }
         outer.addView(View(this).apply {
             background = GradientDrawable().apply {
                 cornerRadius = dp(999).toFloat()
-                setColor(if (pct >= 90) accent else if (pct >= 75) amber else green)
+                setColor(if (pct >= 90) danger else if (pct >= 75) amber else green)
             }
             layoutParams = FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.82 * pct.coerceIn(0, 100) / 100).toInt(), -1)
         })
         return outer
     }
     private fun section(t: String) = tv(t.uppercase(), 13f, muted, true).apply {
-        letterSpacing = 0.14f; setPadding(dp(2), dp(20), 0, dp(8))
+        letterSpacing = 0.08f; setPadding(dp(2), dp(24), 0, dp(8)); heading()
     }
     private fun cardView(build: LinearLayout.() -> Unit): View {
         val l = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(16))
-            elevation = dp(3).toFloat()
+            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(16))
+            elevation = if (lightTheme) dp(2).toFloat() else 0f
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat(); setColor(card); setStroke(dp(1), line)
+                cornerRadius = dp(16).toFloat(); setColor(card); setStroke(dp(1), line)
             }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(5), 0, dp(5)) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, dp(6), 0, dp(6)) }
         }
         l.build(); return l
     }

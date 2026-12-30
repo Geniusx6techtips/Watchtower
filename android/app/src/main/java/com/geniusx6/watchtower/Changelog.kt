@@ -1,4 +1,4 @@
-// GX6 Sentinel — bundled changelog shown in-app (More → Settings →
+// Guard GX6 — bundled changelog shown in-app (More → Settings →
 // What's new / Changelog). Keep this in step with CHANGELOG.md at
 // the repo root when releasing (see RELEASING.md). The update prompt
 // itself shows the GitHub release notes; this is the offline copy.
@@ -6,7 +6,40 @@
 package com.geniusx6.watchtower
 
 object Changelog {
-    const val TEXT = """2.4.0 — 29 Dec 2026
+    const val TEXT = """2.5.0 — 30 Dec 2026
+
+Same app, new name: Guard GX6 (formerly GX6 Sentinel) — same
+features, settings and icon, tidier everywhere. Professional polish
+release; your server address, PIN and settings are kept and updates
+keep working as before.
+
+• GX design system applied consistently: top/bottom bars, cards,
+  buttons, type scale and spacing now match every GX6 app
+  (GX black, GX red primary, GX green healthy).
+• Light, dark and system themes (More → Settings → Appearance).
+  Dark stays the default.
+• One-time tips on each screen: tap "Got it" to dismiss for good,
+  or "Show next time" to see it again next launch. Bring them back
+  any time with "Show tips again".
+• Clearer states: skeleton loading, friendly empty screens with a
+  next step, plain-English errors, and an offline banner that says
+  when data was last updated instead of dressing stale numbers as live.
+• Accessibility: 48dp minimum touch targets (52dp primary buttons),
+  headings and labels for screen readers, AA contrast, and subtle
+  animations that respect reduce-motion.
+• Settings tidied into Connection / Security / Appearance & tips,
+  with a clear About section (version, What's new, licences).
+• The web dashboard gets the same polish: GX tokens, light/dark/
+  system theme, one-time tips, offline banner, 48px targets.
+• Nothing else changed: Overview, Fleet, Media & VPN, Home, More,
+  shell and power actions, fingerprint lock, background alerts,
+  widget and the in-app updater (same
+  watchtower-vX.Y.Z-release.apk asset) all work as before.
+  This updates the Android app and dashboard files only — your
+  Guard GX6 server/backend is not deployed or changed by this
+  release.
+
+2.4.0 — 29 Dec 2026
 
 New name and icon, same app: WatchTower is now GX6 Sentinel, part of
 the GX6 family by GeniusX6 (Adhip Pandey). Your settings and data stay,

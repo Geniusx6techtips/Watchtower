@@ -1,4 +1,4 @@
-# GX6 Sentinel — releasing a new Android app version
+# Guard GX6 — releasing a new Android app version
 
 Created by GeniusX6 (Adhip Pandey). Free and unlimited.
 
@@ -8,7 +8,7 @@ tag and asset names below are not decoration — get them exactly
 right or installed apps will not see (or will not pick) the update.
 
 **The server/backend is separate.** Publishing an Android release
-does not deploy, restart or change the GX6 Sentinel server, dashboard,
+does not deploy, restart or change the Guard GX6 server, dashboard,
 agents or installer on anyone's Proxmox. Backend changes are deployed
 by re-running the installer / updating the LXC, exactly as before.
 Never bundle a backend deploy into an Android release step.
@@ -130,7 +130,7 @@ git check-ignore android/release-keystore/watchtower-release.keystore
 ```
 
 Tag must be `vX.Y.Z` (the updater parses the version from the tag —
-existing tags are `v2.3.0`-style), title `GX6 Sentinel X.Y.Z`, and
+existing tags are `v2.3.0`-style), title `Guard GX6 X.Y.Z`, and
 attach exactly these two files: `watchtower-vX.Y.Z-release.apk` and
 `SHA256SUMS.txt`. The release-notes body is what users see
 summarised in the update prompt — start it with a short
@@ -142,7 +142,7 @@ With the GitHub CLI:
 
 ```bash
 gh release create vX.Y.Z watchtower-vX.Y.Z-release.apk SHA256SUMS.txt \
-  --title "GX6 Sentinel X.Y.Z" \
+  --title "Guard GX6 X.Y.Z" \
   --notes-file RELEASE-NOTES-vX.Y.Z.md
 ```
 
@@ -194,7 +194,8 @@ https://github.com/Geniusx6techtips/Watchtower/releases/latest
 
 ## Deferred: internal legacy names (do not rename casually)
 
-The display name is **GX6 Sentinel** (renamed in 2.4.0). These internal
+The display name is **Guard GX6** (renamed in 2.5.0; it was
+GX6 Sentinel in 2.4.0 — same app, new name). These internal
 names deliberately stay for now, because renaming them can break existing
 installs and the in-app updater: package `com.geniusx6.watchtower`, repo
 name `Watchtower`, update asset `watchtower-vX.Y.Z-release.apk`, CI asset

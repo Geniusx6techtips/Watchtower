@@ -1,4 +1,4 @@
-// GX6 Sentinel — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
+// Guard GX6 — created by GeniusX6 (Adhip Pandey). MIT licence — see LICENSE.
 package com.geniusx6.watchtower
 
 import android.app.PendingIntent
